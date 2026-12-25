@@ -1,32 +1,24 @@
-/* Сброс и базовые настройки */
 * {
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
 }
 
-body {
+html, body {
     margin: 0;
     padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow-x: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* Мобильная рамка: на десктопе ограничена и центрирована, на мобильном — на весь экран */
+/* Полноэкранный режим на всех устройствах */
 #app {
     width: 100%;
+    min-height: 100vh;
+    background-color: #f9fafb;
 }
 
-@media (min-width: 441px) {
-    #app {
-        max-width: 440px;
-        margin: 0 auto;
-        border-left: 1px solid #e5e7eb;
-        border-right: 1px solid #e5e7eb;
-        min-height: 100vh;
-        box-shadow: 0 0 40px rgba(0, 0, 0, 0.1);
-    }
-}
-
-/* Скрытие скроллбара, но сохранение функциональности прокрутки */
 .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -35,7 +27,6 @@ body {
     display: none;
 }
 
-/* Плавные переходы между экранами */
 .screen {
     display: none;
     opacity: 0;
@@ -53,32 +44,30 @@ body {
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* Стили для навигации */
 .nav-btn {
     transition: all 0.2s;
     border-radius: 12px;
-    width: 25%;
+    flex: 1;
 }
 
 .nav-btn.active {
-    color: #059669; /* brand-600 */
-    background-color: #ecfdf5; /* brand-50 */
+    color: #059669;
+    background-color: #ecfdf5;
 }
 
 .nav-btn:active {
     transform: scale(0.95);
 }
 
-/* Карточки товаров */
 .product-card {
     transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
 }
 
 .product-card:active {
     transform: scale(0.98);
 }
 
-/* Элементы управления весом */
 .weight-control {
     display: flex;
     align-items: center;
@@ -100,13 +89,13 @@ body {
     color: #059669;
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
     cursor: pointer;
+    user-select: none;
 }
 
 .weight-btn:active {
     background-color: #e5e7eb;
 }
 
-/* Тосты (уведомления) */
 .toast {
     background-color: #1f2937;
     color: white;
@@ -118,6 +107,7 @@ body {
     align-items: center;
     gap: 8px;
     animation: slideDown 0.3s ease-out;
+    pointer-events: auto;
 }
 
 @keyframes slideDown {
@@ -125,12 +115,12 @@ body {
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* Переключатель наличия (Toggle) */
 .toggle-switch {
     position: relative;
     display: inline-block;
     width: 44px;
     height: 24px;
+    flex-shrink: 0;
 }
 
 .toggle-switch input {
@@ -142,10 +132,7 @@ body {
 .slider {
     position: absolute;
     cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    top: 0; left: 0; right: 0; bottom: 0;
     background-color: #ccc;
     transition: .4s;
     border-radius: 24px;
@@ -171,7 +158,6 @@ input:checked + .slider:before {
     transform: translateX(20px);
 }
 
-/* Анимация пульсации для активных точек на карте */
 .animate-ping {
     animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
@@ -180,5 +166,21 @@ input:checked + .slider:before {
     75%, 100% {
         transform: scale(2);
         opacity: 0;
+    }
+}
+
+/* Яндекс Карта контейнер */
+#yandex-map {
+    position: relative;
+}
+
+#yandex-map ymaps {
+    display: block !important;
+}
+
+/* Скрыть стандартные контролы Я.Карт на мобильных */
+@media (max-width: 640px) {
+    ymaps [class*="controls"] {
+        display: none !important;
     }
 }
