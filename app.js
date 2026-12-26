@@ -2,7 +2,7 @@
 // БИЗНЕС-ЛОГИКА "БазарЛавка" + реальный YandexGPT (AI Studio)
 // ============================================================
 
-const AI_ENDPOINT = '/api/ai'; // Vercel function (на локальном хостинге может быть недоступна)
+const AI_ENDPOINT = '/api/ai';
 
 const app = {
     ymap: null,
@@ -21,12 +21,15 @@ const app = {
         this.renderAdmin();
         this.updateCartBadge();
         this.updateHeaderMarket();
+
+        const sel = document.getElementById('header-market-selector');
+        if (sel) sel.onclick = () => this.openMarketPicker();
     },
 
     // ---------- ЯНДЕКС КАРТЫ ----------
     initMap() {
         if (typeof ymaps === 'undefined') {
-            console.warn('Яндекс Карты не загружены. Проверьте API-ключ.');
+            console.warn('Яндекс Карты не загружены.');
             return;
         }
         ymaps.ready(() => {
@@ -59,11 +62,43 @@ const app = {
         });
     },
 
-    // ---------- ЭКРАНЫ ----------
+    // ---------- ВЫБОР РЫНКА (модалка) ----------
+    openMarketPicker() {
+        const modal = document.getElementById('product-modal');
+        const content = document.getElementById('product-modal-content');
+        content.innerHTML = `
+            <div class="p-5">
+                <div class="flex justify-between items-start mb-3">
+                    <h3 class="font-bold text-xl">Выберите рынок</h3>
+                    <button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button>
+                </div>
+                <div class="space-y-2">
+                    ${DB.markets.map(m => `
+                        <button onclick="app.pickMarketFromModal('${m.id}')" class="w-full text-left p-3 rounded-xl border ${m.id === DB.currentMarketId ? 'border-brand-500 bg-brand-50' : 'border-gray-200'} ${m.status === 'open' ? '' : 'opacity-50'}">
+                            <div class="flex items-center justify-between">
+                                <span class="font-semibold text-sm">${m.name}</span>
+                                <span class="text-xs ${m.status === 'open' ? 'text-green-600' : 'text-amber-600'}">${m.status === 'open' ? m.deliveryTime : 'Скоро'}</span>
+                            </div>
+                            <div class="text-xs text-gray-500 mt-1">${m.address}</div>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>`;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    },
+
+    pickMarketFromModal(marketId) {
+        this.closeProductModal();
+        this.selectMarket(marketId);
+    },
+
+    // ---------- ПЕРЕКЛЮЧЕНИЕ ЭКРАНОВ ----------
     showScreen(screenId) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         const target = document.getElementById(screenId);
         if (target) target.classList.add('active');
+
         document.querySelectorAll('.nav-btn').forEach(btn => {
             btn.classList.remove('active', 'text-brand-600');
             btn.classList.add('text-gray-400');
@@ -73,10 +108,12 @@ const app = {
             activeBtn.classList.add('active', 'text-brand-600');
             activeBtn.classList.remove('text-gray-400');
         }
+
         if (screenId === 'screen-cart') this.renderCart();
         if (screenId === 'screen-picker') this.renderPickerOrders();
         if (screenId === 'screen-vendor') { this.renderVendorStallSelector(); this.renderVendorProducts(); }
         if (screenId === 'screen-admin') this.renderAdmin();
+        window.scrollTo(0, 0);
     },
 
     selectMarket(marketId) {
@@ -105,6 +142,7 @@ const app = {
             : 'bg-amber-100 text-amber-700 text-xs font-bold px-2 py-1 rounded-full';
     },
 
+    // ---------- ТАБЫ ВИТРИНЫ ----------
     switchBuyerTab(tab) {
         const catView = document.getElementById('buyer-categories-view');
         const stallView = document.getElementById('buyer-stalls-view');
@@ -112,21 +150,22 @@ const app = {
         const tabStall = document.getElementById('tab-stalls');
         if (tab === 'categories') {
             catView.classList.remove('hidden'); stallView.classList.add('hidden');
-            tabCat.classList.add('text-brand-600','border-b-2','border-brand-600','font-semibold');
-            tabCat.classList.remove('text-gray-500','font-medium');
-            tabStall.classList.remove('text-brand-600','border-b-2','border-brand-600','font-semibold');
-            tabStall.classList.add('text-gray-500','font-medium');
+            tabCat.classList.add('text-brand-600', 'border-b-2', 'border-brand-600', 'font-semibold');
+            tabCat.classList.remove('text-gray-500', 'font-medium');
+            tabStall.classList.remove('text-brand-600', 'border-b-2', 'border-brand-600', 'font-semibold');
+            tabStall.classList.add('text-gray-500', 'font-medium');
         } else {
             catView.classList.add('hidden'); stallView.classList.remove('hidden');
-            tabStall.classList.add('text-brand-600','border-b-2','border-brand-600','font-semibold');
-            tabStall.classList.remove('text-gray-500','font-medium');
-            tabCat.classList.remove('text-brand-600','border-b-2','border-brand-600','font-semibold');
-            tabCat.classList.add('text-gray-500','font-medium');
+            tabStall.classList.add('text-brand-600', 'border-b-2', 'border-brand-600', 'font-semibold');
+            tabStall.classList.remove('text-gray-500', 'font-medium');
+            tabCat.classList.remove('text-brand-600', 'border-b-2', 'border-brand-600', 'font-semibold');
+            tabCat.classList.add('text-gray-500', 'font-medium');
         }
     },
 
     renderCategories() {
         const container = document.getElementById('categories-grid');
+        if (!container) return;
         container.innerHTML = '';
         DB.categories.forEach(cat => {
             const count = DB.getProductsByCategory(cat.id, DB.currentMarketId).length;
@@ -142,16 +181,26 @@ const app = {
         const products = DB.getProductsByCategory(categoryId, DB.currentMarketId);
         const container = document.getElementById('products-grid');
         container.innerHTML = '';
-        if (products.length === 0) { container.innerHTML = '<p class="col-span-2 text-center text-gray-400 py-8">Нет товаров в этой категории</p>'; return; }
+        const h3 = document.querySelector('#buyer-categories-view h3');
+        if (h3) h3.textContent = DB.getCategory(categoryId).name;
+        if (products.length === 0) {
+            container.innerHTML = '<p class="col-span-2 text-center text-gray-400 py-8">Нет товаров в этой категории</p>';
+            return;
+        }
         products.forEach(p => container.appendChild(this.createProductCard(p)));
-        document.getElementById('buyer-categories-view').scrollIntoView({ behavior: 'smooth' });
     },
 
     renderProducts() {
         const container = document.getElementById('products-grid');
+        if (!container) return;
         container.innerHTML = '';
+        const h3 = document.querySelector('#buyer-categories-view h3');
+        if (h3) h3.textContent = 'Свежее сегодня';
         const products = DB.getAvailableProducts(DB.currentMarketId).slice(0, 8);
-        if (products.length === 0) { container.innerHTML = '<p class="col-span-2 text-center text-gray-400 py-8">Товары скоро появятся</p>'; return; }
+        if (products.length === 0) {
+            container.innerHTML = '<p class="col-span-2 text-center text-gray-400 py-8">Товары скоро появятся</p>';
+            return;
+        }
         products.forEach(p => container.appendChild(this.createProductCard(p)));
     },
 
@@ -166,7 +215,7 @@ const app = {
             </div>
             <div class="p-3">
                 <div class="text-xs text-gray-500 mb-1">${stall ? stall.name : ''}</div>
-                <div class="font-semibold text-sm line-clamp-2 mb-2">${product.name}</div>
+                <div class="font-semibold text-sm mb-2" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${product.name}</div>
                 <div class="flex items-center justify-between">
                     <div class="font-bold text-brand-700">${product.price} ₽/${product.unit}</div>
                     <button class="bg-brand-50 text-brand-600 w-7 h-7 rounded-full flex items-center justify-center text-lg font-bold" onclick="event.stopPropagation(); app.openProductModal('${product.id}')">+</button>
@@ -177,9 +226,13 @@ const app = {
 
     renderStalls() {
         const container = document.getElementById('buyer-stalls-view');
+        if (!container) return;
         container.innerHTML = '';
         const stalls = DB.getStallsByMarket(DB.currentMarketId);
-        if (stalls.length === 0) { container.innerHTML = '<p class="text-center text-gray-400 py-8">Прилавки скоро появятся</p>'; return; }
+        if (stalls.length === 0) {
+            container.innerHTML = '<p class="text-center text-gray-400 py-8">Прилавки скоро появятся</p>';
+            return;
+        }
         stalls.forEach(stall => {
             const products = DB.getProductsByStall(stall.id).filter(p => p.inStock);
             const div = document.createElement('div');
@@ -194,7 +247,7 @@ const app = {
                 </div>
                 <p class="text-sm text-gray-600 mb-3">${stall.description}</p>
                 <div class="flex gap-2 overflow-x-auto pb-2">
-                    ${products.slice(0,5).map(p => `<div class="flex-shrink-0 w-20 bg-gray-50 rounded-lg p-2 text-center cursor-pointer" onclick="app.openProductModal('${p.id}')"><div class="text-2xl mb-1">${p.photo ? `<img src="${p.photo}" class="w-12 h-12 rounded object-cover mx-auto">` : p.emoji}</div><div class="text-xs font-semibold truncate">${p.name}</div><div class="text-xs text-brand-700 font-bold">${p.price} ₽</div></div>`).join('')}
+                    ${products.slice(0, 5).map(p => `<div class="flex-shrink-0 w-20 bg-gray-50 rounded-lg p-2 text-center cursor-pointer" onclick="app.openProductModal('${p.id}')"><div class="text-2xl mb-1">${p.photo ? `<img src="${p.photo}" class="w-12 h-12 rounded object-cover mx-auto">` : p.emoji}</div><div class="text-xs font-semibold truncate">${p.name}</div><div class="text-xs text-brand-700 font-bold">${p.price} ₽</div></div>`).join('')}
                 </div>
                 <button onclick="app.showStallProducts('${stall.id}')" class="w-full mt-3 bg-brand-50 text-brand-700 py-2 rounded-lg text-sm font-semibold hover:bg-brand-100">Все товары (${products.length}) →</button>`;
             container.appendChild(div);
@@ -206,10 +259,10 @@ const app = {
         const products = DB.getProductsByStall(stallId).filter(p => p.inStock);
         const container = document.getElementById('products-grid');
         container.innerHTML = '';
-        products.forEach(p => container.appendChild(this.createProductCard(p)));
-        this.switchBuyerTab('categories');
         const h3 = document.querySelector('#buyer-categories-view h3');
         if (h3) h3.textContent = stall.name;
+        products.forEach(p => container.appendChild(this.createProductCard(p)));
+        this.switchBuyerTab('categories');
     },
 
     // ---------- МОДАЛКА ТОВАРА ----------
@@ -240,16 +293,23 @@ const app = {
                 <div class="bg-orange-50 border border-orange-100 rounded-lg p-3 mt-4 text-xs text-orange-800">⚖️ Точный вес может отличаться на ±10%. Неизрасходованный резерв вернётся на карту автоматически.</div>
                 <button onclick="app.addToCartFromModal('${product.id}')" class="w-full mt-4 bg-brand-600 text-white py-3 rounded-xl font-bold hover:bg-brand-700">Добавить в корзину</button>
             </div>`;
-        modal.classList.remove('hidden'); modal.classList.add('flex');
-        modal.dataset.productId = productId; modal.dataset.currentWeight = product.step;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        modal.dataset.productId = productId;
+        modal.dataset.currentWeight = product.step;
     },
 
-    closeProductModal() { const m = document.getElementById('product-modal'); m.classList.add('hidden'); m.classList.remove('flex'); },
+    closeProductModal() {
+        const m = document.getElementById('product-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+    },
 
     changeModalWeight(delta) {
         const modal = document.getElementById('product-modal');
         let weight = parseFloat(modal.dataset.currentWeight) + delta;
         if (weight < 0.1) weight = 0.1;
+        weight = Math.round(weight * 100) / 100;
         modal.dataset.currentWeight = weight;
         const product = DB.getProduct(modal.dataset.productId);
         document.getElementById('modal-weight').textContent = weight + ' ' + product.unit;
@@ -266,18 +326,27 @@ const app = {
         const existing = DB.cart.find(item => item.productId === productId);
         if (existing) { existing.weight += weight; existing.quantity += 1; }
         else DB.cart.push({ productId, weight, quantity: 1 });
-        DB.saveCart(); this.updateCartBadge(); this.showToast('✅ Добавлено в корзину');
+        DB.saveCart();
+        this.updateCartBadge();
+        this.showToast('✅ Добавлено в корзину');
     },
 
-    removeFromCart(productId) { DB.cart = DB.cart.filter(i => i.productId !== productId); DB.saveCart(); this.updateCartBadge(); this.renderCart(); },
+    removeFromCart(productId) {
+        DB.cart = DB.cart.filter(i => i.productId !== productId);
+        DB.saveCart();
+        this.updateCartBadge();
+        this.renderCart();
+    },
 
     changeCartWeight(productId, delta) {
         const item = DB.cart.find(i => i.productId === productId);
         if (!item) return;
         const product = DB.getProduct(productId);
-        item.weight += delta;
+        item.weight = Math.round((item.weight + delta) * 100) / 100;
         if (item.weight < product.step) { this.removeFromCart(productId); return; }
-        DB.saveCart(); this.renderCart(); this.updateCartBadge();
+        DB.saveCart();
+        this.renderCart();
+        this.updateCartBadge();
     },
 
     updateCartBadge() {
@@ -295,10 +364,16 @@ const app = {
         const chefBlock = document.getElementById('ai-chef-block');
         container.innerHTML = '';
         if (DB.cart.length === 0) {
-            emptyBlock.classList.remove('hidden'); summaryBlock.classList.add('hidden');
-            payBtn.classList.add('hidden'); chefBlock.classList.add('hidden'); return;
+            emptyBlock.classList.remove('hidden');
+            summaryBlock.classList.add('hidden');
+            payBtn.classList.add('hidden');
+            chefBlock.classList.add('hidden');
+            return;
         }
-        emptyBlock.classList.add('hidden'); summaryBlock.classList.remove('hidden'); payBtn.classList.remove('hidden');
+        emptyBlock.classList.add('hidden');
+        summaryBlock.classList.remove('hidden');
+        payBtn.classList.remove('hidden');
+
         let subtotal = 0, weightedSubtotal = 0;
         DB.cart.forEach(item => {
             const product = DB.getProduct(item.productId);
@@ -317,6 +392,7 @@ const app = {
                 </div>`;
             container.appendChild(div);
         });
+
         const reserve = Math.round(weightedSubtotal * DB.settings.reservePercent / 100);
         const delivery = subtotal >= DB.settings.freeDeliveryThreshold ? 0 : DB.settings.deliveryFee;
         const total = subtotal + reserve + DB.settings.assemblyFee + delivery;
@@ -324,10 +400,11 @@ const app = {
         document.getElementById('cart-reserve').textContent = reserve + ' ₽';
         document.getElementById('cart-delivery').textContent = delivery === 0 ? 'Бесплатно' : delivery + ' ₽';
         document.getElementById('cart-total').textContent = Math.round(total) + ' ₽';
+
         this.renderAIChef(DB.cart);
     },
 
-    // ---------- ИИ-ШЕФ (реальный YandexGPT) ----------
+    // ---------- ИИ-ШЕФ ----------
     async renderAIChef(cart) {
         const block = document.getElementById('ai-chef-block');
         const recipesDiv = document.getElementById('ai-chef-recipes');
@@ -348,12 +425,12 @@ const app = {
             recipes.slice(0, 2).forEach(r => {
                 const div = document.createElement('div');
                 div.className = 'bg-white rounded-lg p-3 border border-purple-100';
+                const missing = (r.missing || []).map(m => typeof m === 'string' ? m : m.name).filter(Boolean);
                 div.innerHTML = `<div class="font-semibold text-sm">${r.name}</div><div class="text-xs text-gray-500">⏱ ${r.time || ''}</div>
-                    ${r.missing && r.missing.length ? `<div class="mt-2 text-xs text-purple-700">Не хватает: ${r.missing.join(', ')} <button onclick="app.addMissingToCart('${r.missing.map(m=>m.name||m).join('|')}')" class="ml-1 bg-purple-600 text-white px-2 py-1 rounded text-xs">+ Добавить</button></div>` : ''}`;
+                    ${missing.length ? `<div class="mt-2 text-xs text-purple-700">Не хватает: ${missing.join(', ')} <button onclick="app.addMissingToCart('${encodeURIComponent(missing.join('|'))}')" class="ml-1 bg-purple-600 text-white px-2 py-1 rounded text-xs">+ Добавить</button></div>` : ''}`;
                 recipesDiv.appendChild(div);
             });
         } catch (e) {
-            // Fallback на локальную логику, если ИИ недоступен
             recipesDiv.innerHTML = '';
             this.renderAIChefFallback(cart, recipesDiv);
         }
@@ -363,10 +440,10 @@ const app = {
         const productIds = cart.map(i => i.productId);
         const has = (cat) => productIds.some(id => DB.getProduct(id)?.categoryId === cat);
         const recipes = [];
-        if (has('meat') && has('vegs')) recipes.push({ name: '🥘 Стейк с овощами гриль', time: '25 мин', missing: [] });
-        if (has('dairy') && has('vegs')) recipes.push({ name: '🥗 Сырный салат с томатами', time: '10 мин', missing: [] });
-        if (has('meat')) recipes.push({ name: '🍲 Домашний фарш с картошкой', time: '40 мин', missing: [] });
-        if (!recipes.length) recipes.push({ name: '🍳 Завтрак из ваших продуктов', time: '15 мин', missing: [] });
+        if (has('meat') && has('vegs')) recipes.push({ name: '🥘 Стейк с овощами гриль', time: '25 мин' });
+        if (has('dairy') && has('vegs')) recipes.push({ name: '🥗 Сырный салат с томатами', time: '10 мин' });
+        if (has('meat')) recipes.push({ name: '🍲 Домашний фарш с картошкой', time: '40 мин' });
+        if (!recipes.length) recipes.push({ name: '🍳 Завтрак из ваших продуктов', time: '15 мин' });
         recipes.slice(0, 2).forEach(r => {
             const div = document.createElement('div');
             div.className = 'bg-white rounded-lg p-3 border border-purple-100';
@@ -377,11 +454,12 @@ const app = {
 
     addMissingToCart(names) {
         const list = decodeURIComponent(names).split('|');
+        let added = 0;
         list.forEach(name => {
-            const p = DB.products.find(pr => pr.name.toLowerCase().includes(name.toLowerCase().trim()) && pr.inStock);
-            if (p) this.addToCart(p.id, p.step);
+            const p = DB.products.find(pr => pr.inStock && pr.name.toLowerCase().includes(name.toLowerCase().trim()));
+            if (p) { this.addToCart(p.id, p.step); added++; }
         });
-        this.showToast('🛒 Недостающее добавлено');
+        this.showToast(added ? `🛒 Добавлено: ${added}` : '⚠️ Не нашёл такие товары на витрине');
     },
 
     // ---------- ОПЛАТА ----------
@@ -403,7 +481,9 @@ const app = {
             customer: { name: 'Вы (демо)', phone: '+7 (___) ___-__-__', address: 'Набережные Челны, пр. Московский, 89' },
             items, subtotal: Math.round(subtotal), reserve, total, actualTotal: null, refund: null
         };
-        DB.addOrder(order); DB.clearCart(); this.updateCartBadge();
+        DB.addOrder(order);
+        DB.clearCart();
+        this.updateCartBadge();
         this.showOrderStatus(order);
         this.showToast('✅ Заказ оплачен! Сборщик уже идёт к прилавку.');
     },
@@ -417,7 +497,7 @@ const app = {
                 <div class="space-y-2 text-sm">${order.items.map(item => { const p = DB.getProduct(item.productId); return `<div class="flex justify-between"><span>${p.name} × ${item.weight} ${p.unit}</span><span>${Math.round(p.price * item.weight)} ₽</span></div>`; }).join('')}</div>
                 <div class="border-t mt-3 pt-3 space-y-1 text-sm">
                     <div class="flex justify-between"><span>Товары</span><span>${order.subtotal} ₽</span></div>
-                    <div class="flex justify-between text-orange-600"><span>Резерв (+10%)</span><span>${order.reserve} ₽</span></div>
+                    <div class="flex justify-between text-orange-600"><span>Резерв (+${DB.settings.reservePercent}%)</span><span>${order.reserve} ₽</span></div>
                     <div class="flex justify-between"><span>Сборка</span><span>${DB.settings.assemblyFee} ₽</span></div>
                     <div class="flex justify-between font-bold text-lg pt-2 border-t"><span>Оплачено</span><span>${order.total} ₽</span></div>
                 </div>
@@ -429,20 +509,28 @@ const app = {
     // ---------- СБОРЩИК ----------
     renderPickerOrders() {
         const container = document.getElementById('picker-orders-list');
+        if (!container) return;
         container.innerHTML = '';
         if (DB.orders.length === 0) { container.innerHTML = '<p class="text-center text-gray-400 py-8">Нет заказов</p>'; return; }
         DB.orders.forEach(order => {
             const statusLabels = { new: 'Новый', weighed: 'Взвешен и собран', delivered: 'Передан курьеру' };
             const statusColors = { new: 'bg-amber-100 text-amber-700', weighed: 'bg-blue-100 text-blue-700', delivered: 'bg-green-100 text-green-700' };
             const byStall = {};
-            order.items.forEach(item => { const product = DB.getProduct(item.productId); if (!product) return; if (!byStall[product.stallId]) byStall[product.stallId] = []; byStall[product.stallId].push({ item, product }); });
+            order.items.forEach(item => {
+                const product = DB.getProduct(item.productId);
+                if (!product) return;
+                if (!byStall[product.stallId]) byStall[product.stallId] = [];
+                byStall[product.stallId].push({ item, product });
+            });
             const div = document.createElement('div');
             div.className = 'bg-white rounded-xl border border-gray-100 p-4 shadow-sm';
             div.innerHTML = `
                 <div class="flex items-center justify-between mb-3"><div><div class="font-bold">${order.id}</div><div class="text-xs text-gray-500">${order.customer.name} • ${order.customer.address}</div></div><span class="${statusColors[order.status]} text-xs font-bold px-2 py-1 rounded-full">${statusLabels[order.status]}</span></div>
-                <div class="space-y-3">${Object.keys(byStall).map(stallId => { const stall = DB.getStall(stallId); return `
-                    <div class="bg-gray-50 rounded-lg p-3"><div class="text-xs font-bold text-gray-700 mb-2">🏪 Прилавок ${stall.number} • ${stall.name}</div>
-                    ${byStall[stallId].map(({ item, product }) => `<div class="flex items-center gap-2 mb-2"><span class="text-xl">${product.emoji}</span><div class="flex-1"><div class="text-sm font-semibold">${product.name}</div><div class="text-xs text-gray-500">Заказано: ${item.weight} ${product.unit}</div></div>${product.isWeighted ? `<input type="number" step="0.1" value="${item.actualWeight || item.weight}" onchange="app.updateOrderItemWeight('${order.id}', '${product.id}', this.value)" class="w-20 p-1 border rounded text-sm text-right"><span class="text-xs text-gray-500">${product.unit}</span>` : `<span class="text-sm font-bold">${item.weight} ${product.unit}</span>`}</div>`).join('')}</div>`; }).join('')}</div>
+                <div class="space-y-3">${Object.keys(byStall).map(stallId => {
+                    const stall = DB.getStall(stallId);
+                    return `<div class="bg-gray-50 rounded-lg p-3"><div class="text-xs font-bold text-gray-700 mb-2">🏪 Прилавок ${stall.number} • ${stall.name}</div>
+                    ${byStall[stallId].map(({ item, product }) => `<div class="flex items-center gap-2 mb-2"><span class="text-xl">${product.emoji}</span><div class="flex-1"><div class="text-sm font-semibold">${product.name}</div><div class="text-xs text-gray-500">Заказано: ${item.weight} ${product.unit}</div></div>${product.isWeighted ? `<input type="number" step="0.1" value="${item.actualWeight || item.weight}" onchange="app.updateOrderItemWeight('${order.id}', '${product.id}', this.value)" class="w-20 p-1 border rounded text-sm text-right"><span class="text-xs text-gray-500">${product.unit}</span>` : `<span class="text-sm font-bold">${item.weight} ${product.unit}</span>`}</div>`).join('')}</div>`;
+                }).join('')}</div>
                 ${order.refund !== null ? `<div class="mt-3 bg-green-50 border border-green-100 rounded-lg p-3 text-sm"><div class="font-bold text-green-800">💰 Возврат клиенту: ${order.refund} ₽</div><div class="text-xs text-green-700">Точная сумма: ${order.actualTotal} ₽ (из ${order.total} ₽)</div></div>` : ''}
                 <div class="flex gap-2 mt-3">${order.status === 'new' ? `<button onclick="app.changeOrderStatus('${order.id}', 'weighed')" class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-semibold">Взвешен и собран</button>` : ''}${order.status === 'weighed' ? `<button onclick="app.changeOrderStatus('${order.id}', 'delivered')" class="flex-1 bg-green-600 text-white py-2 rounded-lg text-sm font-semibold">Передан курьеру</button>` : ''}${order.status === 'delivered' ? `<span class="flex-1 text-center text-green-600 font-semibold py-2">✅ Выполнен</span>` : ''}</div>`;
             container.appendChild(div);
@@ -450,8 +538,10 @@ const app = {
     },
 
     updateOrderItemWeight(orderId, productId, value) {
-        const order = DB.orders.find(o => o.id === orderId); if (!order) return;
-        const item = order.items.find(i => i.productId === productId); if (!item) return;
+        const order = DB.orders.find(o => o.id === orderId);
+        if (!order) return;
+        const item = order.items.find(i => i.productId === productId);
+        if (!item) return;
         const product = DB.getProduct(productId);
         const newWeight = parseFloat(value);
         if (isNaN(newWeight) || newWeight < 0) return;
@@ -462,17 +552,23 @@ const app = {
         const actualDelivery = actualSubtotal >= DB.settings.freeDeliveryThreshold ? 0 : DB.settings.deliveryFee;
         const actualTotal = Math.round(actualSubtotal + actualReserve + DB.settings.assemblyFee + actualDelivery);
         const refund = Math.max(0, order.total - actualTotal);
-        order.actualTotal = actualTotal; order.refund = refund;
+        order.actualTotal = actualTotal;
+        order.refund = refund;
         DB.updateOrder(orderId, { actualTotal, refund });
         this.showToast(`⚖️ ${product.name}: ${newWeight} ${product.unit}`);
         this.renderPickerOrders();
     },
 
-    changeOrderStatus(orderId, status) { DB.updateOrder(orderId, { status }); this.showToast('✅ Статус обновлён'); this.renderPickerOrders(); },
+    changeOrderStatus(orderId, status) {
+        DB.updateOrder(orderId, { status });
+        this.showToast('✅ Статус обновлён');
+        this.renderPickerOrders();
+    },
 
     // ---------- КАБИНЕТ ЛАВКИ ----------
     renderVendorStallSelector() {
         const select = document.getElementById('vendor-stall-selector');
+        if (!select) return;
         select.innerHTML = '';
         DB.stalls.forEach(stall => {
             const opt = document.createElement('option');
@@ -483,10 +579,15 @@ const app = {
         });
     },
 
-    switchVendorStall(stallId) { DB.currentVendorStallId = stallId; DB.save(DB_KEYS.CURRENT_VENDOR, stallId); this.renderVendorProducts(); },
+    switchVendorStall(stallId) {
+        DB.currentVendorStallId = stallId;
+        DB.save(DB_KEYS.CURRENT_VENDOR, stallId);
+        this.renderVendorProducts();
+    },
 
     renderVendorProducts() {
         const container = document.getElementById('vendor-products-list');
+        if (!container) return;
         container.innerHTML = '';
         const stall = DB.getStall(DB.currentVendorStallId);
         if (!stall) return;
@@ -505,7 +606,11 @@ const app = {
         });
     },
 
-    toggleProductStock(productId, inStock) { DB.updateProduct(productId, { inStock }); this.showToast(inStock ? '✅ Товар на витрине' : '⏸ Товар скрыт'); this.renderVendorProducts(); },
+    toggleProductStock(productId, inStock) {
+        DB.updateProduct(productId, { inStock });
+        this.showToast(inStock ? '✅ Товар на витрине' : '⏸ Товар скрыт');
+        this.renderVendorProducts();
+    },
 
     editProduct(productId) {
         const p = DB.getProduct(productId);
@@ -516,15 +621,16 @@ const app = {
                 <div class="flex justify-between items-start mb-3"><h3 class="font-bold text-xl">Редактирование</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>
                 <div class="space-y-3">
                     <div><label class="text-sm text-gray-600">Название</label><input id="edit-prod-name" value="${p.name}" class="w-full mt-1 p-2 border rounded-lg"></div>
-                    <div class="grid grid-cols-2 gap-2"><div><label class="text-sm text-gray-600">Цена (₽)</label><input id="edit-prod-price" type="number" value="${p.price}" class="w-full mt-1 p-2 border rounded-lg"></div><div><label class="text-sm text-gray-600">Единица</label><select id="edit-prod-unit" class="w-full mt-1 p-2 border rounded-lg">${['кг','л','шт','пучок'].map(u=>`<option value="${u}" ${p.unit===u?'selected':''}>${u}</option>`).join('')}</select></div></div>
-                    <div><label class="text-sm text-gray-600">Категория</label><select id="edit-prod-category" class="w-full mt-1 p-2 border rounded-lg">${DB.categories.map(c=>`<option value="${c.id}" ${p.categoryId===c.id?'selected':''}>${c.name}</option>`).join('')}</select></div>
+                    <div class="grid grid-cols-2 gap-2"><div><label class="text-sm text-gray-600">Цена (₽)</label><input id="edit-prod-price" type="number" value="${p.price}" class="w-full mt-1 p-2 border rounded-lg"></div><div><label class="text-sm text-gray-600">Единица</label><select id="edit-prod-unit" class="w-full mt-1 p-2 border rounded-lg">${['кг','л','шт','пучок'].map(u => `<option value="${u}" ${p.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
+                    <div><label class="text-sm text-gray-600">Категория</label><select id="edit-prod-category" class="w-full mt-1 p-2 border rounded-lg">${DB.categories.map(c => `<option value="${c.id}" ${p.categoryId === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select></div>
                     <div><label class="text-sm text-gray-600">Эмодзи</label><input id="edit-prod-emoji" value="${p.emoji}" class="w-full mt-1 p-2 border rounded-lg"></div>
-                    <div><label class="text-sm text-gray-600">Описание</label><textarea id="edit-prod-desc" class="w-full mt-1 p-2 border rounded-lg" rows="2">${p.description||''}</textarea></div>
+                    <div><label class="text-sm text-gray-600">Описание</label><textarea id="edit-prod-desc" class="w-full mt-1 p-2 border rounded-lg" rows="2">${p.description || ''}</textarea></div>
                     <div><label class="text-sm text-gray-600">Фото</label><input id="edit-prod-photo" type="file" accept="image/*" class="w-full mt-1 p-2 border rounded-lg"></div>
                     <button onclick="app.saveEditProduct('${p.id}')" class="w-full bg-brand-600 text-white py-3 rounded-xl font-bold">Сохранить</button>
                 </div>
             </div>`;
-        modal.classList.remove('hidden'); modal.classList.add('flex');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
     },
 
     async saveEditProduct(productId) {
@@ -539,7 +645,9 @@ const app = {
         const photoInput = document.getElementById('edit-prod-photo');
         if (photoInput.files[0]) updates.photo = await this.compressImage(photoInput.files[0]);
         DB.updateProduct(productId, updates);
-        this.closeProductModal(); this.renderVendorProducts(); this.showToast('✅ Сохранено');
+        this.closeProductModal();
+        this.renderVendorProducts();
+        this.showToast('✅ Сохранено');
     },
 
     openAddProductModal() {
@@ -551,14 +659,15 @@ const app = {
                 <div class="space-y-3">
                     <div><label class="text-sm text-gray-600">Название</label><input id="new-prod-name" class="w-full mt-1 p-2 border rounded-lg" placeholder="Например: Сыр домашний"></div>
                     <div class="grid grid-cols-2 gap-2"><div><label class="text-sm text-gray-600">Цена (₽)</label><input id="new-prod-price" type="number" class="w-full mt-1 p-2 border rounded-lg" placeholder="500"></div><div><label class="text-sm text-gray-600">Единица</label><select id="new-prod-unit" class="w-full mt-1 p-2 border rounded-lg"><option value="кг">кг</option><option value="л">л</option><option value="шт">шт</option><option value="пучок">пучок</option></select></div></div>
-                    <div><label class="text-sm text-gray-600">Категория</label><select id="new-prod-category" class="w-full mt-1 p-2 border rounded-lg">${DB.categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select></div>
+                    <div><label class="text-sm text-gray-600">Категория</label><select id="new-prod-category" class="w-full mt-1 p-2 border rounded-lg">${DB.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select></div>
                     <div><label class="text-sm text-gray-600">Эмодзи</label><input id="new-prod-emoji" class="w-full mt-1 p-2 border rounded-lg" placeholder="🧀" value="📦"></div>
                     <div><label class="text-sm text-gray-600">Описание</label><textarea id="new-prod-desc" class="w-full mt-1 p-2 border rounded-lg" rows="2"></textarea></div>
                     <div><label class="text-sm text-gray-600">Фото</label><input id="new-prod-photo" type="file" accept="image/*" class="w-full mt-1 p-2 border rounded-lg"></div>
                     <button onclick="app.saveNewProduct()" class="w-full bg-brand-600 text-white py-3 rounded-xl font-bold">Добавить товар</button>
                 </div>
             </div>`;
-        modal.classList.remove('hidden'); modal.classList.add('flex');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
     },
 
     async saveNewProduct() {
@@ -573,7 +682,9 @@ const app = {
         let photo = null;
         if (photoInput.files[0]) photo = await this.compressImage(photoInput.files[0]);
         DB.addProduct({ stallId: DB.currentVendorStallId, categoryId, name, price, unit, isWeighted: unit === 'кг' || unit === 'л', step: unit === 'кг' ? 0.5 : unit === 'л' ? 0.2 : 1, emoji, photo, description, inStock: true });
-        this.closeProductModal(); this.renderVendorProducts(); this.showToast('✅ Товар добавлен');
+        this.closeProductModal();
+        this.renderVendorProducts();
+        this.showToast('✅ Товар добавлен');
     },
 
     compressImage(file) {
@@ -585,7 +696,8 @@ const app = {
                     const canvas = document.createElement('canvas');
                     const maxW = 600;
                     const scale = Math.min(1, maxW / img.width);
-                    canvas.width = img.width * scale; canvas.height = img.height * scale;
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
                     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
                     resolve(canvas.toDataURL('image/jpeg', 0.75));
                 };
@@ -595,10 +707,7 @@ const app = {
         });
     },
 
-    // ============================================================
-    // РЕАЛЬНЫЙ ИИ-ПОМОЩНИК ЛАВКИ (YandexGPT через Vercel proxy)
-    // ============================================================
-
+    // ---------- ИИ-ПОМОЩНИК ЛАВКИ ----------
     async callAI(payload) {
         if (this.aiBusy) return null;
         this.aiBusy = true;
@@ -612,12 +721,11 @@ const app = {
             return data.parsed;
         } catch (e) {
             console.error(e);
-            preview.innerHTML = `<div class="bg-red-50 rounded-lg p-3 border border-red-200 text-sm text-red-700">⚠️ ${e.message}<br><span class="text-xs">Проверьте ключи в Vercel → Settings → Environment Variables и что проект задеплоен.</span></div>`;
+            preview.innerHTML = `<div class="bg-red-50 rounded-lg p-3 border border-red-200 text-sm text-red-700">⚠️ ${e.message}</div>`;
             return null;
         } finally { this.aiBusy = false; }
     },
 
-    // 1) Свободный текст продавца
     async processVendorAIRequest() {
         const input = document.getElementById('ai-vendor-input').value.trim();
         if (!input) return;
@@ -627,7 +735,6 @@ const app = {
         this.showAIPreview(parsed.actions);
     },
 
-    // 2) Фото прайса (vision)
     async handleVendorPhotoUpload(input) {
         const file = input.files[0];
         if (!file) return;
@@ -638,10 +745,10 @@ const app = {
         input.value = '';
     },
 
-    // 3) Excel/CSV — SheetJS парсит строки, ИИ структурирует
     handleVendorFileUpload(input) {
         const file = input.files[0];
         if (!file) return;
+        if (typeof XLSX === 'undefined') { this.showToast('⚠️ Библиотека Excel не загрузилась'); return; }
         const reader = new FileReader();
         reader.onload = async (e) => {
             try {
@@ -658,7 +765,6 @@ const app = {
         input.value = '';
     },
 
-    // Карточка предпросмотра команд (текст)
     showAIPreview(actions) {
         const preview = document.getElementById('ai-vendor-preview');
         preview.classList.remove('hidden');
@@ -697,10 +803,10 @@ const app = {
         });
         preview.classList.add('hidden');
         document.getElementById('ai-vendor-input').value = '';
-        this.renderVendorProducts(); this.showToast('✅ Витрина обновлена');
+        this.renderVendorProducts();
+        this.showToast('✅ Витрина обновлена');
     },
 
-    // Карточка предпросмотра импорта (фото/файл)
     showImportPreview(products) {
         const preview = document.getElementById('ai-vendor-preview');
         preview.classList.remove('hidden');
@@ -725,7 +831,8 @@ const app = {
             else DB.addProduct({ stallId, categoryId: p.category || 'meat', name: p.name, price: p.price, unit: p.unit || 'кг', isWeighted: (p.unit || 'кг') !== 'шт', step: (p.unit || 'кг') === 'кг' ? 0.5 : 1, emoji: p.emoji || '📦', photo: null, description: 'Добавлено ИИ', inStock: true });
         });
         preview.classList.add('hidden');
-        this.renderVendorProducts(); this.showToast(`✅ Импортировано ${products.length} товаров`);
+        this.renderVendorProducts();
+        this.showToast(`✅ Импортировано ${products.length} товаров`);
     },
 
     // ---------- СУПЕРАДМИН ----------
@@ -754,14 +861,16 @@ const app = {
         DB.settings.deliveryFee = parseFloat(document.getElementById('admin-delivery').value) || 149;
         DB.settings.freeDeliveryThreshold = parseFloat(document.getElementById('admin-free-delivery').value) || 3500;
         DB.save(DB_KEYS.SETTINGS, DB.settings);
-        this.showToast('✅ Настройки сохранены'); this.renderAdmin();
+        this.showToast('✅ Настройки сохранены');
+        this.renderAdmin();
     },
 
     // ---------- TOASTS ----------
     showToast(message) {
         const container = document.getElementById('toast-container');
         const toast = document.createElement('div');
-        toast.className = 'toast'; toast.textContent = message;
+        toast.className = 'toast';
+        toast.textContent = message;
         container.appendChild(toast);
         setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 2500);
     }
