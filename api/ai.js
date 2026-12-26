@@ -1,16 +1,8 @@
 // Vercel Serverless Function — прокси к YandexGPT (AI Studio)
-// Ключи хранятся в Environment Variables Vercel.
-
-export const config = { runtime: 'edge' };
+// Node.js runtime (по умолчанию) — res.status().json() работает.
 
 const API_URL = 'https://llm.api.cloud.yandex.net/foundationModels/v1/completion';
-const MODEL = 'yandexgpt-lite'; // стабильная бесплатная модель
-
-function cors(res) {
-  res.headers.set('Access-Control-Allow-Origin', '*');
-  res.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.headers.set('Access-Control-Allow-Headers', 'Content-Type');
-}
+const MODEL = 'yandexgpt-lite';
 
 function extractJson(text) {
   if (!text) return null;
@@ -89,12 +81,20 @@ const SYS_CHEF = `Ты — шеф-повар. Из продуктов соста
 missing — чего не хватает (пустой массив если хватает).`;
 
 export default async function handler(req, res) {
-  if (req.method === 'OPTIONS') { cors(res); return res.status(200).end(); }
-  cors(res);
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Метод не поддерживается' });
+  // CORS
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Метод не поддерживается' });
+  }
 
   try {
-    const body = await req.json();
+    const body = req.body;
     const { mode, text, imageBase64, fileRows, stallProducts, items } = body;
 
     let prompt;
