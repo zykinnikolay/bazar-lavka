@@ -31,10 +31,8 @@
 </head>
 <body>
 
-    <!-- Мобильная рамка приложения -->
     <div id="app-shell">
 
-        <!-- ===== ШАПКА ===== -->
         <header id="app-header" class="sticky top-0 z-40 bg-white px-3 pt-3 pb-2 border-b border-gray-100">
             <div class="flex items-center gap-2 mb-2">
                 <div class="flex items-center gap-2 flex-1 min-w-0">
@@ -54,23 +52,17 @@
                 </button>
             </div>
 
-            <!-- Поиск -->
             <div class="search-bar flex items-center gap-2 bg-gray-100 rounded-xl px-3 py-2">
                 <svg class="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 <input id="search-input" type="text" placeholder="Найти фермерское мясо, сыр, овощи..." class="bg-transparent border-none outline-none text-sm w-full text-gray-800 placeholder-gray-400" oninput="app.handleSearch(this.value)">
             </div>
 
-            <!-- Выпадающий поиск -->
             <div id="search-dropdown" class="hidden absolute left-3 right-3 top-[108px] bg-white rounded-xl shadow-xl border border-gray-100 max-h-64 overflow-y-auto z-50"></div>
         </header>
 
-        <!-- ===== ОСНОВНОЙ КОНТЕНТ ===== -->
         <main id="main-content" class="pb-20">
 
-            <!-- ==================== ЭКРАН 1: ВИТРИНА ==================== -->
             <div id="screen-buyer" class="screen active">
-
-                <!-- Промо-баннер -->
                 <div class="px-3 pt-3">
                     <div class="promo-banner relative overflow-hidden rounded-2xl p-4 text-white">
                         <div class="relative z-10">
@@ -82,7 +74,6 @@
                     </div>
                 </div>
 
-                <!-- Сворачиваемая карта -->
                 <div class="px-3 pt-3">
                     <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
                         <div id="map-wrapper" class="relative transition-all duration-300" style="height:140px">
@@ -103,7 +94,6 @@
                     </div>
                 </div>
 
-                <!-- Табы -->
                 <div class="sticky top-[120px] z-30 bg-surface px-3 pt-3">
                     <div class="flex bg-white rounded-xl p-1 border border-gray-100">
                         <button id="tab-categories" class="tab-btn flex-1 py-2 text-xs font-bold rounded-lg bg-brand-500 text-white" onclick="app.switchBuyerTab('categories')">По категориям</button>
@@ -111,7 +101,6 @@
                     </div>
                 </div>
 
-                <!-- Категории -->
                 <div id="buyer-categories-view" class="px-3 pt-3 space-y-4">
                     <div>
                         <h3 class="text-base font-extrabold text-gray-900 mb-2 px-0.5">Категории</h3>
@@ -123,11 +112,9 @@
                     </div>
                 </div>
 
-                <!-- Прилавки -->
                 <div id="buyer-stalls-view" class="px-3 pt-3 space-y-3 hidden"></div>
             </div>
 
-            <!-- ==================== ЭКРАН 2: СБОРЩИК ==================== -->
             <div id="screen-picker" class="screen hidden">
                 <div class="px-3 pt-3 pb-4">
                     <h2 class="text-lg font-extrabold text-gray-900 mb-3">Заказы на сборку</h2>
@@ -135,11 +122,9 @@
                 </div>
             </div>
 
-            <!-- ==================== ЭКРАН 3: КАБИНЕТ ЛАВКИ ==================== -->
             <div id="screen-vendor" class="screen hidden">
                 <div class="px-3 pt-3 pb-4 space-y-3">
 
-                    <!-- Карточка прилавка -->
                     <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
                         <div class="flex items-start gap-3">
                             <div id="stall-avatar" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-100 to-brand-200 flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden">🧑‍🌾</div>
@@ -162,7 +147,6 @@
                             </div>
                         </div>
 
-                        <!-- Финансы -->
                         <div class="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2">
                             <div class="bg-brand-50 rounded-xl p-2.5">
                                 <div class="text-[10px] text-brand-700 font-semibold uppercase">Заработано за смену</div>
@@ -176,7 +160,6 @@
                         </div>
                     </div>
 
-                    <!-- ИИ-чат -->
                     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                         <div class="px-3 py-2.5 border-b border-gray-100 flex items-center justify-between">
                             <div class="flex items-center gap-2">
@@ -187,11 +170,7 @@
                                 </div>
                             </div>
                         </div>
-
-                        <!-- История чата -->
                         <div id="chat-history" class="h-[200px] overflow-y-auto p-3 space-y-2 bg-gray-50"></div>
-
-                        <!-- Панель ввода -->
                         <div class="border-t border-gray-100 p-2 bg-white">
                             <div class="flex items-center gap-1.5">
                                 <label class="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center cursor-pointer flex-shrink-0 transition" title="Загрузить Excel/1С">
@@ -210,7 +189,6 @@
                         </div>
                     </div>
 
-                    <!-- Список товаров -->
                     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                         <div class="px-3 py-2.5 border-b border-gray-100 flex items-center justify-between gap-2">
                             <div>
@@ -228,11 +206,9 @@
                 </div>
             </div>
 
-            <!-- ==================== ЭКРАН 4: АДМИН ==================== -->
             <div id="screen-admin" class="screen hidden">
                 <div class="px-3 pt-3 pb-4 space-y-3">
                     <h2 class="text-lg font-extrabold text-gray-900">Панель владельца</h2>
-
                     <div class="grid grid-cols-2 gap-2">
                         <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
                             <div class="text-[10px] text-blue-600 uppercase font-bold">Оборот (GMV)</div>
@@ -243,7 +219,6 @@
                             <div id="admin-profit" class="text-xl font-extrabold text-green-900 mt-1">0 ₽</div>
                         </div>
                     </div>
-
                     <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
                         <h3 class="text-sm font-bold text-gray-900 mb-2">Настройки платформы</h3>
                         <div class="space-y-2">
@@ -254,7 +229,6 @@
                             <button onclick="app.saveAdminSettings()" class="btn-dark w-full py-2.5 text-sm">Сохранить настройки</button>
                         </div>
                     </div>
-
                     <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
                         <h3 class="text-sm font-bold text-gray-900 mb-2">Реестр выплат лавкам</h3>
                         <div id="admin-payouts-list" class="space-y-1.5"></div>
@@ -262,7 +236,6 @@
                 </div>
             </div>
 
-            <!-- ==================== ЭКРАН: КОРЗИНА ==================== -->
             <div id="screen-cart" class="screen hidden">
                 <div class="px-3 pt-3 pb-4 space-y-3">
                     <div class="flex items-center gap-2">
@@ -274,7 +247,6 @@
                         <div class="text-5xl mb-2">🛒</div>
                         <p class="text-sm">Корзина пуста</p>
                     </div>
-
                     <div id="ai-chef-block" class="chef-block hidden">
                         <div class="flex items-center gap-2 mb-2">
                             <span class="text-xl">👨‍🍳</span>
@@ -283,21 +255,18 @@
                         <p class="text-xs text-purple-700 mb-2">Из вашей корзины можно приготовить:</p>
                         <div id="ai-chef-recipes" class="space-y-2"></div>
                     </div>
-
                     <div id="cart-summary" class="summary-card hidden">
                         <div class="flex justify-between text-sm"><span class="text-gray-600">Товары</span><span id="cart-subtotal" class="font-bold">0 ₽</span></div>
                         <div class="flex justify-between text-sm text-orange-600"><span>Резерв на вес (+10%)</span><span id="cart-reserve">0 ₽</span></div>
                         <div class="flex justify-between text-sm"><span class="text-gray-600">Сборка</span><span class="font-bold">59 ₽</span></div>
                         <div class="flex justify-between text-sm"><span class="text-gray-600">Доставка</span><span id="cart-delivery" class="font-bold">149 ₽</span></div>
                         <div class="flex justify-between font-extrabold text-lg pt-2 mt-2 border-t border-gray-100"><span>Итого</span><span id="cart-total">0 ₽</span></div>
-                        <p class="text-[10px] text-gray-500 mt-2">* Точный вес может отличаться на ±10%. Неизрасходованный резерв вернётся на карту автоматически.</p>
+                        <p class="text-[10px] text-gray-500 mt-2">* Резерв +10% начисляется только на весовые товары (кг). Неизрасходованный резерв вернётся на карту.</p>
                     </div>
-
                     <button id="cart-pay-btn" onclick="app.processPayment()" class="btn-primary w-full py-3.5 text-sm hidden">Оплатить заказ</button>
                 </div>
             </div>
 
-            <!-- ==================== ЭКРАН: СТАТУС ЗАКАЗА ==================== -->
             <div id="screen-order-status" class="screen hidden">
                 <div class="px-3 pt-3 pb-4 space-y-3">
                     <div class="flex items-center gap-2">
@@ -310,7 +279,6 @@
 
         </main>
 
-        <!-- ===== НИЖНЯЯ НАВИГАЦИЯ (строго внутри рамки) ===== -->
         <nav id="bottom-nav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white/95 backdrop-blur-lg border-t border-gray-200 flex justify-around py-2 pb-3 z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
             <button onclick="app.showScreen('screen-buyer')" class="nav-btn active flex flex-col items-center py-1 px-2" data-screen="screen-buyer">
                 <span class="text-xl">🏪</span>
@@ -330,10 +298,8 @@
             </button>
         </nav>
 
-        <!-- Toasts -->
         <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] space-y-2 w-[90%] max-w-[400px] pointer-events-none"></div>
 
-        <!-- Модалка -->
         <div id="product-modal" class="fixed inset-0 bg-black/60 z-[90] hidden items-end sm:items-center justify-center" onclick="if(event.target===this) app.closeProductModal()">
             <div id="product-modal-content" class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-[430px] max-h-[90vh] overflow-y-auto"></div>
         </div>
