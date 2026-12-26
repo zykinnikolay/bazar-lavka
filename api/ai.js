@@ -1,23 +1,17 @@
-// ============================================================
 // Vercel Serverless Function — прокси к YandexGPT (AI Studio)
-// Ключи хранятся в Environment Variables Vercel, не в браузере.
-// Поддерживает: текст, vision (фото прайса), структурирование Excel/CSV, ИИ-шеф.
-// ============================================================
+// Ключи хранятся в Environment Variables Vercel.
 
 export const config = { runtime: 'edge' };
 
-const API_URL = 'https://llm.api.cloud.yandex.net/v1/chat/completions';
-const MODEL_TEXT = 'yandexgpt-5-pro';
-const MODEL_VISION = 'yandexgpt-5-pro';
+const API_URL = 'https://llm.api.cloud.yandex.net/foundationModels/v1/completion';
+const MODEL = 'yandexgpt-lite'; // стабильная бесплатная модель
 
-// ---------- CORS ----------
 function cors(res) {
   res.headers.set('Access-Control-Allow-Origin', '*');
   res.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.headers.set('Access-Control-Allow-Headers', 'Content-Type');
 }
 
-// ---------- Вытаскиваем JSON из ответа модели ----------
 function extractJson(text) {
   if (!text) return null;
   let t = text.trim();
@@ -29,71 +23,71 @@ function extractJson(text) {
   try { return JSON.parse(t); } catch (e) { return null; }
 }
 
-// ---------- Вызов YandexGPT ----------
-async function callYandex(messages, model) {
+async function callYandex(promptText, imageBase64) {
   const key = process.env.YANDEX_API_KEY;
   const folder = process.env.YANDEX_FOLDER_ID;
   if (!key || !folder) {
-    throw new Error('Не заданы YANDEX_API_KEY / YANDEX_FOLDER_ID в Vercel Environment Variables');
+    throw new Error('Не заданы YANDEX_API_KEY / YANDEX_FOLDER_ID в Vercel');
   }
+
+  const messages = [];
+  if (imageBase64) {
+    messages.push({
+      role: 'user',
+      parts: [
+        { text: promptText },
+        { inlineData: { mimeType: 'image/jpeg', data: imageBase64.replace(/^data:image\/\w+;base64,/, '') } }
+      ]
+    });
+  } else {
+    messages.push({ role: 'user', parts: [{ text: promptText }] });
+  }
+
+  const modelUri = `gpt://${folder}/${MODEL}/latest`;
+
   const resp = await fetch(API_URL, {
     method: 'POST',
     headers: {
       'Authorization': 'Api-Key ' + key,
       'Content-Type': 'application/json',
-      'x-folder-id': folder,
     },
     body: JSON.stringify({
-      model: 'gpt://' + folder + '/' + model,
+      modelUri,
+      completionOptions: { stream: false, maxTokens: '2000', temperature: 0.2 },
       messages,
-      temperature: 0.2,
-      max_tokens: 2000,
-      stream: false,
     }),
   });
+
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error('Yandex API ' + resp.status + ': ' + errText.slice(0, 300));
+    throw new Error('Yandex API ' + resp.status + ': ' + errText.slice(0, 200));
   }
+
   const data = await resp.json();
-  const content = data?.choices?.[0]?.message?.content;
+  const content = data?.result?.alternatives?.[0]?.message?.text;
   if (!content) throw new Error('Пустой ответ модели');
   return content;
 }
 
-// ---------- Системные промпты ----------
+// Промпты
 const SYS_TEXT = `Ты — помощник продавца на маркетплейсе «БазарЛавка».
-Тебе даётся свободное сообщение продавца (как голосовое или чат) и список его текущих товаров в JSON.
-Распознай команды и верни ТОЛЬКО валидный JSON без пояснений:
+Распознай команды из сообщения продавца и верни ТОЛЬКО валидный JSON:
 {"actions":[{"type":"price","name":"название","value":число},{"type":"hide","name":"название"},{"type":"add","name":"название","price":число,"unit":"кг|шт|л","category":"meat|dairy|vegs|honey|bakery","emoji":"эмодзи"},{"type":"stock","name":"название"}]}
-Правила:
-- "закончилось/не осталось/нет" → hide. "появилось/в наличии/привёз" → stock.
-- "название ЧИСЛО" → если название похоже на существующий товар → price, иначе add.
-- category: мясо/говядина/курица/фарш=meat, молоко/сыр/творог/сметана=dairy, овощи/фрукты/зелень=vegs, мёд/орехи=honey, хлеб/выпечка/пирожки=bakery.
-- emoji подбери подходящий.
-- Сопоставляй названия нестрого (без падежей).`;
+Правила: "закончилось/нет" → hide. "появилось/в наличии" → stock. "название ЧИСЛО" → если похоже на существующий товар → price, иначе add.
+Сопоставляй названия нестрого (без падежей).`;
 
-const SYS_VISION = `Ты — распознаватель прайс-листов. Тебе дано фото (вывеска, ценник, таблица, чек).
-Извлеки ВСЕ товары с ценами и верни ТОЛЬКО валидный JSON:
+const SYS_VISION = `Ты — распознаватель прайс-листов. Извлеки ВСЕ товары с ценами и верни ТОЛЬКО JSON:
 {"products":[{"name":"название","price":число,"unit":"кг|шт|л|пучок","category":"meat|dairy|vegs|honey|bakery","emoji":"эмодзи"}]}
-Игнорируй шапки, логотипы, телефон, адрес, мусорные строки.
-Если цена за кг/шт не указана — ставь unit "кг".
-Если не уверен в цене — пропускай товар. Верни только JSON.`;
+Игнорируй шапки, логотипы, телефон, адрес. Если не уверен в цене — пропускай.`;
 
-const SYS_FILE = `Ты — структуризатор прайс-листов из Excel/CSV. Тебе даны строки таблицы (возможно с мусором).
-Найди товары и цены, верни ТОЛЬКО валидный JSON:
+const SYS_FILE = `Ты — структуризатор прайс-листов. Найди товары и цены, верни ТОЛЬКО JSON:
 {"products":[{"name":"название","price":число,"unit":"кг|шт|л","category":"meat|dairy|vegs|honey|bakery","emoji":"эмодзи"}]}
-Игнорируй строки без цены, заголовки колонок, пустые строки, номера.
-Определяй единицы по контексту (кг/шт/л). category по смыслу названия.`;
+Игнорируй строки без цены, заголовки, пустые строки.`;
 
-const SYS_CHEF = `Ты — шеф-повар маркетплейса «БазарЛавка».
-Из предложенных продуктов в корзине составь 2 простых и вкусных рецепта.
-Верни ТОЛЬКО валидный JSON без пояснений:
-{"recipes":[{"name":"название рецепта с эмодзи","time":"время готовки","missing":[{"name":"название недостающего продукта","emoji":"эмодзи"}]}]}
-missing — чего не хватает из списка (пустой массив если хватает).
-Если продуктов мало — всё равно придумай 2 рецепта.`;
+const SYS_CHEF = `Ты — шеф-повар. Из продуктов составь 2 простых рецепта. Верни ТОЛЬКО JSON:
+{"recipes":[{"name":"название с эмодзи","time":"время","missing":[{"name":"продукт","emoji":"эмодзи"}]}]}
+missing — чего не хватает (пустой массив если хватает).`;
 
-// ---------- Главный обработчик ----------
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); return res.status(200).end(); }
   cors(res);
@@ -103,47 +97,36 @@ export default async function handler(req, res) {
     const body = await req.json();
     const { mode, text, imageBase64, fileRows, stallProducts, items } = body;
 
-    let content;
+    let prompt;
 
     if (mode === 'vision') {
-      // Распознавание фото прайса
       if (!imageBase64) throw new Error('Нет изображения');
-      const dataUrl = imageBase64.startsWith('data:') ? imageBase64 : 'data:image/jpeg;base64,' + imageBase64;
-      content = await callYandex([
-        { role: 'system', content: SYS_VISION },
-        { role: 'user', content: [
-          { type: 'text', text: 'Распознай товары с фото прайса. Верни JSON.' },
-          { type: 'image_url', image_url: { url: dataUrl } },
-        ]},
-      ], MODEL_VISION);
+      prompt = SYS_VISION + '\n\nРаспознай товары с фото прайса. Верни JSON.';
+      const content = await callYandex(prompt, imageBase64);
+      const parsed = extractJson(content);
+      return res.status(200).json({ ok: true, parsed: parsed || { products: [] } });
 
     } else if (mode === 'file') {
-      // Структурирование Excel/CSV через ИИ
       const rowsText = Array.isArray(fileRows) ? fileRows.map(r => r.join(' | ')).join('\n') : String(fileRows || '');
-      content = await callYandex([
-        { role: 'system', content: SYS_FILE },
-        { role: 'user', content: 'Строки таблицы:\n' + rowsText.slice(0, 6000) },
-      ], MODEL_TEXT);
+      prompt = SYS_FILE + '\n\nСтроки таблицы:\n' + rowsText.slice(0, 6000);
+      const content = await callYandex(prompt);
+      const parsed = extractJson(content);
+      return res.status(200).json({ ok: true, parsed: parsed || { products: [] } });
 
     } else if (mode === 'chef') {
-      // ИИ-шеф: рецепты из корзины
       const itemsList = (items || []).join(', ');
-      content = await callYandex([
-        { role: 'system', content: SYS_CHEF },
-        { role: 'user', content: 'Продукты в корзине: ' + itemsList },
-      ], MODEL_TEXT);
+      prompt = SYS_CHEF + '\n\nПродукты в корзине: ' + itemsList;
+      const content = await callYandex(prompt);
+      const parsed = extractJson(content);
+      return res.status(200).json({ ok: true, parsed: parsed || { recipes: [] } });
 
     } else {
-      // Свободный текст продавца
-      content = await callYandex([
-        { role: 'system', content: SYS_TEXT },
-        { role: 'user', content: 'СООБЩЕНИЕ ПРОДАВЦА:\n' + (text || '') + '\n\nТЕКУЩИЕ ТОВАРЫ:\n' + JSON.stringify(stallProducts || []) },
-      ], MODEL_TEXT);
+      // text
+      prompt = SYS_TEXT + '\n\nСООБЩЕНИЕ ПРОДАВЦА: ' + (text || '') + '\n\nТЕКУЩИЕ ТОВАРЫ: ' + JSON.stringify(stallProducts || []);
+      const content = await callYandex(prompt);
+      const parsed = extractJson(content);
+      return res.status(200).json({ ok: true, parsed: parsed || { actions: [] } });
     }
-
-    const parsed = extractJson(content);
-    if (!parsed) return res.status(200).json({ ok: true, raw: content, parsed: null });
-    return res.status(200).json({ ok: true, parsed });
 
   } catch (e) {
     console.error('AI handler error:', e);
