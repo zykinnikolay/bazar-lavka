@@ -5,264 +5,341 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#10B981">
     <title>БазарЛавка — Свежие продукты с рынка</title>
-    
-    <!-- Tailwind CSS (CDN) -->
+
     <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- SheetJS для чтения Excel/CSV (CDN) -->
-   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    
-    <!-- Яндекс Карты JS API 2.1 -->
-    <!-- ВАЖНО: замените YOUR_YANDEX_MAPS_API_KEY на свой ключ с developer.tech.yandex.ru -->
-    <script src="https://api-maps.yandex.ru/2.1/?apikey=YOUR_YANDEX_MAPS_API_KEY&lang=ru_RU" type="text/javascript"></script>
-    
-    <!-- Настройка Tailwind -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=dc2c06a2-1407-49f6-a81d-856fc351f409&lang=ru_RU" type="text/javascript"></script>
+
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     colors: {
-                        brand: {
-                            50: '#ecfdf5',
-                            100: '#d1fae5',
-                            500: '#10b981',
-                            600: '#059669',
-                            700: '#047857',
-                            900: '#064e3b',
-                        }
+                        brand: { 50:'#ecfdf5', 100:'#d1fae5', 500:'#10b981', 600:'#059669', 700:'#047857', 900:'#064e3b' },
+                        surface: '#F7F8FA',
+                        canvas: '#EBEEF2',
+                    },
+                    fontFamily: {
+                        sans: ['-apple-system','BlinkMacSystemFont','"Segoe UI"','Roboto','"Helvetica Neue"','Arial','sans-serif'],
                     }
                 }
             }
-        }
+        };
     </script>
-    
-    <!-- Кастомные стили -->
+
     <link rel="stylesheet" href="styles.css">
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans antialiased">
+<body>
 
-    <!-- Полноэкранное приложение -->
-    <div id="app" class="min-h-screen flex flex-col relative">
-        
-        <!-- Шапка приложения -->
-        <header id="app-header" class="sticky top-0 z-50 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between shadow-sm">
-            <div class="flex items-center gap-3">
-                <span class="text-3xl">🥬</span>
-                <div>
-                    <h1 class="font-bold text-xl leading-tight text-brand-700">БазарЛавка</h1>
-                    <button id="header-market-selector" class="text-xs text-gray-500 flex items-center gap-1 hover:text-brand-600">
-                        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                        <span id="header-market-name">Фермерский рынок "Южный"</span>
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                </div>
-            </div>
-            <button id="header-cart-btn" onclick="app.showScreen('screen-cart')" class="relative p-2 bg-brand-50 rounded-full text-brand-700 hover:bg-brand-100 transition">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                <span id="cart-badge" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full hidden">0</span>
-            </button>
-        </header>
+    <!-- Мобильная рамка приложения -->
+    <div id="app-shell">
 
-        <!-- Основной контейнер экранов -->
-        <main id="main-content" class="flex-1 overflow-y-auto pb-20">
-            
-            <!-- ЭКРАН 1: Витрина покупателя -->
-            <div id="screen-buyer" class="screen active">
-                <!-- Карта Яндекс -->
-                <div class="relative">
-                    <div id="yandex-map" class="w-full h-64 bg-gray-200"></div>
-                    <div class="absolute top-3 left-3 right-3 bg-white rounded-xl shadow-lg p-3 flex items-center gap-2">
-                        <span class="text-xl">📍</span>
-                        <div class="flex-1">
-                            <p class="text-xs text-gray-500">Доставка от</p>
-                            <p class="text-sm font-semibold" id="map-delivery-time">35–45 мин</p>
-                        </div>
-                        <span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full" id="map-market-status">Открыт</span>
+        <!-- ===== ШАПКА ===== -->
+        <header id="app-header" class="sticky top-0 z-40 bg-white px-3 pt-3 pb-2 border-b border-gray-100">
+            <div class="flex items-center gap-2 mb-2">
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white text-lg flex-shrink-0 shadow-sm">🥬</div>
+                    <div class="min-w-0">
+                        <h1 class="font-extrabold text-base leading-tight text-gray-900 tracking-tight">БазарЛавка</h1>
+                        <button id="header-market-btn" class="flex items-center gap-1 text-xs text-gray-500 hover:text-brand-600 truncate">
+                            <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse flex-shrink-0"></span>
+                            <span id="header-market-name" class="truncate">Фермерский рынок «Южный»</span>
+                            <svg class="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
                     </div>
                 </div>
-
-                <!-- Табы навигации -->
-                <div class="sticky top-[68px] z-40 bg-white border-b border-gray-100">
-                    <div class="flex">
-                        <button id="tab-categories" class="flex-1 py-3 text-sm font-semibold text-brand-600 border-b-2 border-brand-600" onclick="app.switchBuyerTab('categories')">По категориям</button>
-                        <button id="tab-stalls" class="flex-1 py-3 text-sm font-medium text-gray-500" onclick="app.switchBuyerTab('stalls')">По прилавкам</button>
-                    </div>
-                </div>
-
-                <!-- Контент: категории -->
-                <div id="buyer-categories-view" class="p-4 space-y-6">
-                    <div class="grid grid-cols-2 gap-3" id="categories-grid"></div>
-                    <div>
-                        <h3 class="font-bold text-lg mb-3">Свежее сегодня</h3>
-                        <div id="products-grid" class="grid grid-cols-2 gap-3"></div>
-                    </div>
-                </div>
-
-                <!-- Контент: прилавки -->
-                <div id="buyer-stalls-view" class="p-4 space-y-4 hidden"></div>
-            </div>
-
-            <!-- ЭКРАН 2: Сборщик -->
-            <div id="screen-picker" class="screen hidden p-4 space-y-4">
-                <h2 class="text-xl font-bold">Заказы на сборку</h2>
-                <div id="picker-orders-list" class="space-y-4"></div>
-            </div>
-
-            <!-- ЭКРАН 3: Кабинет лавки -->
-            <div id="screen-vendor" class="screen hidden p-4 space-y-4">
-                <div class="bg-brand-50 p-4 rounded-xl border border-brand-100">
-                    <div class="flex items-center justify-between mb-2">
-                        <select id="vendor-stall-selector" class="bg-white border border-brand-200 rounded-lg px-3 py-2 text-sm font-semibold text-brand-900 flex-1" onchange="app.switchVendorStall(this.value)"></select>
-                    </div>
-                    <p class="text-sm text-brand-700">Выручка за смену: <span id="vendor-revenue" class="font-bold">0 ₽</span></p>
-                </div>
-
-                <!-- ИИ-помощник лавки -->
-                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                    <h3 class="font-semibold mb-2 flex items-center gap-2">🤖 ИИ-помощник лавки</h3>
-                    <textarea id="ai-vendor-input" class="w-full p-3 border border-gray-300 rounded-lg text-sm mb-2" rows="3" placeholder="Например: 'Вырезка говяжья 950, творог 380, сметана закончилась'"></textarea>
-                    <div class="flex gap-2">
-                        <label class="flex-1 bg-white border border-gray-300 text-gray-700 py-2 px-2 rounded-lg text-sm text-center cursor-pointer hover:bg-gray-50">
-                            📷 Фото
-                            <input type="file" id="vendor-photo-upload" accept="image/*" capture="environment" class="hidden" onchange="app.handleVendorPhotoUpload(this)">
-                        </label>
-                        <label class="flex-1 bg-white border border-gray-300 text-gray-700 py-2 px-2 rounded-lg text-center cursor-pointer hover:bg-gray-50">
-                            📎 Excel
-                            <input type="file" id="vendor-file-upload" accept=".xlsx,.xls,.csv,.txt" class="hidden" onchange="app.handleVendorFileUpload(this)">
-                        </label>
-                        <button onclick="app.processVendorAIRequest()" class="flex-1 bg-brand-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-brand-700">🤖 Понять</button>
-                    </div>
-                    <div id="ai-vendor-preview" class="mt-3 hidden"></div>
-                </div>
-
-                <!-- Список товаров лавки -->
-                <div>
-                    <div class="flex items-center justify-between mb-3">
-                        <h3 class="font-bold text-lg">Мои товары</h3>
-                        <button onclick="app.openAddProductModal()" class="bg-brand-600 text-white text-sm px-3 py-1.5 rounded-lg font-semibold hover:bg-brand-700">+ Добавить</button>
-                    </div>
-                    <div id="vendor-products-list" class="space-y-3"></div>
-                </div>
-            </div>
-
-            <!-- ЭКРАН 4: Суперадмин -->
-            <div id="screen-admin" class="screen hidden p-4 space-y-4">
-                <h2 class="text-xl font-bold">Панель владельца</h2>
-                
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
-                        <p class="text-xs text-blue-600 uppercase font-semibold">Оборот (GMV)</p>
-                        <p class="text-2xl font-bold text-blue-900" id="admin-gmv">0 ₽</p>
-                    </div>
-                    <div class="bg-green-50 p-4 rounded-xl border border-green-100">
-                        <p class="text-xs text-green-600 uppercase font-semibold">Прибыль</p>
-                        <p class="text-2xl font-bold text-green-900" id="admin-profit">0 ₽</p>
-                    </div>
-                </div>
-
-                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-                    <h3 class="font-bold mb-3">Настройки платформы</h3>
-                    <div class="space-y-3">
-                        <div>
-                            <label class="text-sm text-gray-600">Комиссия платформы (%)</label>
-                            <input type="number" id="admin-commission" class="w-full mt-1 p-2 border rounded-lg" value="15">
-                        </div>
-                        <div>
-                            <label class="text-sm text-gray-600">Резерв на весовой товар (%)</label>
-                            <input type="number" id="admin-reserve" class="w-full mt-1 p-2 border rounded-lg" value="10">
-                        </div>
-                        <div>
-                            <label class="text-sm text-gray-600">Стоимость доставки (₽)</label>
-                            <input type="number" id="admin-delivery" class="w-full mt-1 p-2 border rounded-lg" value="149">
-                        </div>
-                        <div>
-                            <label class="text-sm text-gray-600">Порог бесплатной доставки (₽)</label>
-                            <input type="number" id="admin-free-delivery" class="w-full mt-1 p-2 border rounded-lg" value="3500">
-                        </div>
-                        <button onclick="app.saveAdminSettings()" class="w-full bg-gray-900 text-white py-2 rounded-lg font-semibold hover:bg-gray-800">Сохранить настройки</button>
-                    </div>
-                </div>
-
-                <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-                    <h3 class="font-bold mb-3">Реестр выплат лавкам</h3>
-                    <div id="admin-payouts-list" class="space-y-2"></div>
-                </div>
-            </div>
-
-            <!-- ЭКРАН: Корзина и Оплата -->
-            <div id="screen-cart" class="screen hidden p-4 space-y-4">
-                <h2 class="text-xl font-bold flex items-center gap-2">
-                    <button onclick="app.showScreen('screen-buyer')" class="text-gray-400 hover:text-gray-600">←</button>
-                    Корзина
-                </h2>
-                <div id="cart-items" class="space-y-3"></div>
-                <div id="cart-empty" class="text-center py-12 text-gray-400 hidden">
-                    <p class="text-5xl mb-3">🛒</p>
-                    <p>Корзина пуста</p>
-                </div>
-                
-                <!-- ИИ-Шеф -->
-                <div id="ai-chef-block" class="bg-purple-50 p-4 rounded-xl border border-purple-100 hidden">
-                    <h3 class="font-bold text-purple-900 mb-2 flex items-center gap-2">👨‍🍳 ИИ-Шеф</h3>
-                    <p class="text-sm text-purple-700 mb-3">На основе вашей корзины можно приготовить:</p>
-                    <div id="ai-chef-recipes" class="space-y-2"></div>
-                </div>
-
-                <div id="cart-summary" class="border-t pt-4 space-y-2 text-sm hidden">
-                    <div class="flex justify-between"><span>Товары</span><span id="cart-subtotal">0 ₽</span></div>
-                    <div class="flex justify-between text-orange-600"><span>Резерв на вес (+10%)</span><span id="cart-reserve">0 ₽</span></div>
-                    <div class="flex justify-between"><span>Сборка</span><span>59 ₽</span></div>
-                    <div class="flex justify-between"><span>Доставка</span><span id="cart-delivery">149 ₽</span></div>
-                    <div class="flex justify-between font-bold text-lg pt-2 border-t"><span>Итого</span><span id="cart-total">0 ₽</span></div>
-                    <p class="text-xs text-gray-500 mt-2">* Точный вес может отличаться на ±10%. Неизрасходованный резерв вернётся на карту автоматически.</p>
-                </div>
-
-                <button id="cart-pay-btn" onclick="app.processPayment()" class="w-full bg-brand-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:bg-brand-700 transition hidden">
-                    Оплатить заказ
+                <button onclick="app.showScreen('screen-cart')" class="relative w-10 h-10 rounded-xl bg-brand-50 flex items-center justify-center text-brand-700 hover:bg-brand-100 transition flex-shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                    <span id="cart-badge" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full hidden">0</span>
                 </button>
             </div>
 
-            <!-- ЭКРАН: Статус заказа -->
-            <div id="screen-order-status" class="screen hidden p-4 space-y-4">
-                <h2 class="text-xl font-bold">Ваш заказ</h2>
-                <div id="order-status-content"></div>
+            <!-- Поиск -->
+            <div class="search-bar flex items-center gap-2 bg-gray-100 rounded-xl px-3 py-2">
+                <svg class="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input id="search-input" type="text" placeholder="Найти фермерское мясо, сыр, овощи..." class="bg-transparent border-none outline-none text-sm w-full text-gray-800 placeholder-gray-400" oninput="app.handleSearch(this.value)">
+            </div>
+
+            <!-- Выпадающий поиск -->
+            <div id="search-dropdown" class="hidden absolute left-3 right-3 top-[108px] bg-white rounded-xl shadow-xl border border-gray-100 max-h-64 overflow-y-auto z-50"></div>
+        </header>
+
+        <!-- ===== ОСНОВНОЙ КОНТЕНТ ===== -->
+        <main id="main-content" class="pb-20">
+
+            <!-- ==================== ЭКРАН 1: ВИТРИНА ==================== -->
+            <div id="screen-buyer" class="screen active">
+
+                <!-- Промо-баннер -->
+                <div class="px-3 pt-3">
+                    <div class="promo-banner relative overflow-hidden rounded-2xl p-4 text-white">
+                        <div class="relative z-10">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider opacity-90">Фермерский привоз сегодня</div>
+                            <div class="text-lg font-extrabold leading-tight mt-1">Бесплатная доставка<br>от 3 500 ₽</div>
+                            <button class="mt-3 bg-white text-brand-700 text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm">Смотреть акции</button>
+                        </div>
+                        <div class="absolute -right-2 -bottom-2 text-6xl opacity-30">🥬🍅🧀</div>
+                    </div>
+                </div>
+
+                <!-- Сворачиваемая карта -->
+                <div class="px-3 pt-3">
+                    <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
+                        <div id="map-wrapper" class="relative transition-all duration-300" style="height:140px">
+                            <div id="yandex-map" class="w-full h-full"></div>
+                            <div class="absolute top-2 left-2 right-2 bg-white/95 backdrop-blur rounded-xl px-3 py-2 flex items-center gap-2 shadow-sm">
+                                <span class="text-base">📍</span>
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-[10px] text-gray-500 uppercase font-semibold">Доставка от</div>
+                                    <div class="text-xs font-bold text-gray-900" id="map-delivery-time">35–45 мин</div>
+                                </div>
+                                <span id="map-market-status" class="bg-green-100 text-green-700 text-[10px] font-bold px-2 py-1 rounded-full">Открыт</span>
+                            </div>
+                        </div>
+                        <button onclick="app.toggleMapExpand()" class="w-full py-2 text-xs font-semibold text-brand-600 bg-brand-50 hover:bg-brand-100 transition flex items-center justify-center gap-1">
+                            <span id="map-expand-text">Развернуть карту</span>
+                            <svg id="map-expand-icon" class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Табы -->
+                <div class="sticky top-[120px] z-30 bg-surface px-3 pt-3">
+                    <div class="flex bg-white rounded-xl p-1 border border-gray-100">
+                        <button id="tab-categories" class="tab-btn flex-1 py-2 text-xs font-bold rounded-lg bg-brand-500 text-white" onclick="app.switchBuyerTab('categories')">По категориям</button>
+                        <button id="tab-stalls" class="tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500" onclick="app.switchBuyerTab('stalls')">По прилавкам</button>
+                    </div>
+                </div>
+
+                <!-- Категории -->
+                <div id="buyer-categories-view" class="px-3 pt-3 space-y-4">
+                    <div>
+                        <h3 class="text-base font-extrabold text-gray-900 mb-2 px-0.5">Категории</h3>
+                        <div id="categories-grid" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-gray-900 mb-2 px-0.5">Свежее сегодня</h3>
+                        <div id="products-grid" class="grid grid-cols-2 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Прилавки -->
+                <div id="buyer-stalls-view" class="px-3 pt-3 space-y-3 hidden"></div>
+            </div>
+
+            <!-- ==================== ЭКРАН 2: СБОРЩИК ==================== -->
+            <div id="screen-picker" class="screen hidden">
+                <div class="px-3 pt-3 pb-4">
+                    <h2 class="text-lg font-extrabold text-gray-900 mb-3">Заказы на сборку</h2>
+                    <div id="picker-orders-list" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- ==================== ЭКРАН 3: КАБИНЕТ ЛАВКИ ==================== -->
+            <div id="screen-vendor" class="screen hidden">
+                <div class="px-3 pt-3 pb-4 space-y-3">
+
+                    <!-- Карточка прилавка -->
+                    <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
+                        <div class="flex items-start gap-3">
+                            <div id="stall-avatar" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-100 to-brand-200 flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden">🧑‍🌾</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div id="stall-title" class="font-bold text-sm text-gray-900 truncate">Прилавок №4 • Мясная лавка Рустама</div>
+                                        <div class="flex items-center gap-1.5 mt-0.5">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                                            <span class="text-[11px] text-green-700 font-semibold">Открыта</span>
+                                            <span class="text-[11px] text-gray-400">•</span>
+                                            <span class="text-[11px] text-gray-500">Рустам</span>
+                                        </div>
+                                    </div>
+                                    <button onclick="app.openStallSettings()" class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 flex-shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                    </button>
+                                </div>
+                                <select id="vendor-stall-selector" class="mt-2 w-full text-[11px] bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 font-medium text-gray-700 outline-none" onchange="app.switchVendorStall(this.value)"></select>
+                            </div>
+                        </div>
+
+                        <!-- Финансы -->
+                        <div class="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2">
+                            <div class="bg-brand-50 rounded-xl p-2.5">
+                                <div class="text-[10px] text-brand-700 font-semibold uppercase">Заработано за смену</div>
+                                <div id="vendor-revenue" class="text-lg font-extrabold text-brand-900 mt-0.5">0 ₽</div>
+                            </div>
+                            <button onclick="app.showVendorOrders()" class="bg-gray-50 rounded-xl p-2.5 text-left hover:bg-gray-100 transition">
+                                <div class="text-[10px] text-gray-600 font-semibold uppercase">В работе</div>
+                                <div id="vendor-active-orders" class="text-lg font-extrabold text-gray-900 mt-0.5">0</div>
+                                <div class="text-[10px] text-gray-500 mt-0.5">заказов сборщика →</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ИИ-чат -->
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                        <div class="px-3 py-2.5 border-b border-gray-100 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white text-sm">🤖</div>
+                                <div>
+                                    <div class="text-xs font-bold text-gray-900">ИИ-помощник лавки</div>
+                                    <div class="text-[10px] text-green-600 flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-green-500"></span> онлайн</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- История чата -->
+                        <div id="chat-history" class="h-[200px] overflow-y-auto p-3 space-y-2 bg-gray-50"></div>
+
+                        <!-- Панель ввода -->
+                        <div class="border-t border-gray-100 p-2 bg-white">
+                            <div class="flex items-center gap-1.5">
+                                <label class="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center cursor-pointer flex-shrink-0 transition" title="Загрузить Excel/1С">
+                                    <span class="text-base">📎</span>
+                                    <input type="file" id="vendor-file-upload" accept=".xlsx,.xls,.csv,.txt" class="hidden" onchange="app.handleVendorFileUpload(this)">
+                                </label>
+                                <label class="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center cursor-pointer flex-shrink-0 transition" title="Сфотографировать ценник">
+                                    <span class="text-base">📷</span>
+                                    <input type="file" id="vendor-photo-upload" accept="image/*" capture="environment" class="hidden" onchange="app.handleVendorPhotoUpload(this)">
+                                </label>
+                                <input id="chat-input" type="text" placeholder="Вырезка 980, творог закончился..." class="flex-1 bg-gray-100 rounded-lg px-3 py-2 text-sm outline-none border-none text-gray-800 placeholder-gray-400" onkeypress="if(event.key==='Enter') app.sendVendorMessage()">
+                                <button onclick="app.sendVendorMessage()" class="w-9 h-9 rounded-lg bg-brand-500 hover:bg-brand-600 flex items-center justify-center text-white flex-shrink-0 transition shadow-sm">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14M12 5l7 7-7 7"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Список товаров -->
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                        <div class="px-3 py-2.5 border-b border-gray-100 flex items-center justify-between gap-2">
+                            <div>
+                                <h3 id="vendor-products-title" class="text-sm font-extrabold text-gray-900">Мои товары (0)</h3>
+                                <div class="text-[10px] text-gray-500">Управляйте наличием и ценами</div>
+                            </div>
+                            <button onclick="app.openAddProductModal()" class="bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition shadow-sm">+ Добавить</button>
+                        </div>
+                        <div class="px-3 py-2 border-b border-gray-100">
+                            <input id="vendor-search" type="text" placeholder="🔍 Поиск по моим товарам..." class="w-full bg-gray-50 rounded-lg px-3 py-1.5 text-xs outline-none border border-gray-200 focus:border-brand-500" oninput="app.renderVendorProducts()">
+                        </div>
+                        <div id="vendor-products-list" class="divide-y divide-gray-100"></div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- ==================== ЭКРАН 4: АДМИН ==================== -->
+            <div id="screen-admin" class="screen hidden">
+                <div class="px-3 pt-3 pb-4 space-y-3">
+                    <h2 class="text-lg font-extrabold text-gray-900">Панель владельца</h2>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
+                            <div class="text-[10px] text-blue-600 uppercase font-bold">Оборот (GMV)</div>
+                            <div id="admin-gmv" class="text-xl font-extrabold text-blue-900 mt-1">0 ₽</div>
+                        </div>
+                        <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
+                            <div class="text-[10px] text-green-600 uppercase font-bold">Прибыль платформы</div>
+                            <div id="admin-profit" class="text-xl font-extrabold text-green-900 mt-1">0 ₽</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
+                        <h3 class="text-sm font-bold text-gray-900 mb-2">Настройки платформы</h3>
+                        <div class="space-y-2">
+                            <div><label class="text-[11px] text-gray-600 font-semibold">Комиссия платформы (%)</label><input type="number" id="admin-commission" class="field-input" value="15"></div>
+                            <div><label class="text-[11px] text-gray-600 font-semibold">Резерв на весовой товар (%)</label><input type="number" id="admin-reserve" class="field-input" value="10"></div>
+                            <div><label class="text-[11px] text-gray-600 font-semibold">Стоимость доставки (₽)</label><input type="number" id="admin-delivery" class="field-input" value="149"></div>
+                            <div><label class="text-[11px] text-gray-600 font-semibold">Порог бесплатной доставки (₽)</label><input type="number" id="admin-free-delivery" class="field-input" value="3500"></div>
+                            <button onclick="app.saveAdminSettings()" class="btn-dark w-full py-2.5 text-sm">Сохранить настройки</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
+                        <h3 class="text-sm font-bold text-gray-900 mb-2">Реестр выплат лавкам</h3>
+                        <div id="admin-payouts-list" class="space-y-1.5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== ЭКРАН: КОРЗИНА ==================== -->
+            <div id="screen-cart" class="screen hidden">
+                <div class="px-3 pt-3 pb-4 space-y-3">
+                    <div class="flex items-center gap-2">
+                        <button onclick="app.showScreen('screen-buyer')" class="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-600">←</button>
+                        <h2 class="text-lg font-extrabold text-gray-900">Корзина</h2>
+                    </div>
+                    <div id="cart-items" class="space-y-2"></div>
+                    <div id="cart-empty" class="text-center py-12 text-gray-400 hidden">
+                        <div class="text-5xl mb-2">🛒</div>
+                        <p class="text-sm">Корзина пуста</p>
+                    </div>
+
+                    <div id="ai-chef-block" class="chef-block hidden">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="text-xl">👨‍🍳</span>
+                            <h3 class="font-extrabold text-purple-900 text-sm">ИИ-Шеф</h3>
+                        </div>
+                        <p class="text-xs text-purple-700 mb-2">Из вашей корзины можно приготовить:</p>
+                        <div id="ai-chef-recipes" class="space-y-2"></div>
+                    </div>
+
+                    <div id="cart-summary" class="summary-card hidden">
+                        <div class="flex justify-between text-sm"><span class="text-gray-600">Товары</span><span id="cart-subtotal" class="font-bold">0 ₽</span></div>
+                        <div class="flex justify-between text-sm text-orange-600"><span>Резерв на вес (+10%)</span><span id="cart-reserve">0 ₽</span></div>
+                        <div class="flex justify-between text-sm"><span class="text-gray-600">Сборка</span><span class="font-bold">59 ₽</span></div>
+                        <div class="flex justify-between text-sm"><span class="text-gray-600">Доставка</span><span id="cart-delivery" class="font-bold">149 ₽</span></div>
+                        <div class="flex justify-between font-extrabold text-lg pt-2 mt-2 border-t border-gray-100"><span>Итого</span><span id="cart-total">0 ₽</span></div>
+                        <p class="text-[10px] text-gray-500 mt-2">* Точный вес может отличаться на ±10%. Неизрасходованный резерв вернётся на карту автоматически.</p>
+                    </div>
+
+                    <button id="cart-pay-btn" onclick="app.processPayment()" class="btn-primary w-full py-3.5 text-sm hidden">Оплатить заказ</button>
+                </div>
+            </div>
+
+            <!-- ==================== ЭКРАН: СТАТУС ЗАКАЗА ==================== -->
+            <div id="screen-order-status" class="screen hidden">
+                <div class="px-3 pt-3 pb-4 space-y-3">
+                    <div class="flex items-center gap-2">
+                        <button onclick="app.showScreen('screen-buyer')" class="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-600">←</button>
+                        <h2 class="text-lg font-extrabold text-gray-900">Ваш заказ</h2>
+                    </div>
+                    <div id="order-status-content"></div>
+                </div>
             </div>
 
         </main>
 
-        <!-- Нижняя навигация -->
-        <nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around py-2 pb-3 z-50 shadow-lg">
-            <button onclick="app.showScreen('screen-buyer')" class="nav-btn active flex flex-col items-center p-2 text-brand-600" data-screen="screen-buyer">
+        <!-- ===== НИЖНЯЯ НАВИГАЦИЯ (строго внутри рамки) ===== -->
+        <nav id="bottom-nav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white/95 backdrop-blur-lg border-t border-gray-200 flex justify-around py-2 pb-3 z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+            <button onclick="app.showScreen('screen-buyer')" class="nav-btn active flex flex-col items-center py-1 px-2" data-screen="screen-buyer">
                 <span class="text-xl">🏪</span>
-                <span class="text-xs mt-1">Витрина</span>
+                <span class="text-[10px] font-bold mt-0.5">Витрина</span>
             </button>
-            <button onclick="app.showScreen('screen-picker')" class="nav-btn flex flex-col items-center p-2 text-gray-400" data-screen="screen-picker">
+            <button onclick="app.showScreen('screen-picker')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-picker">
                 <span class="text-xl">📦</span>
-                <span class="text-xs mt-1">Сборка</span>
+                <span class="text-[10px] font-bold mt-0.5">Сборка</span>
             </button>
-            <button onclick="app.showScreen('screen-vendor')" class="nav-btn flex flex-col items-center p-2 text-gray-400" data-screen="screen-vendor">
+            <button onclick="app.showScreen('screen-vendor')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-vendor">
                 <span class="text-xl">🧑‍🌾</span>
-                <span class="text-xs mt-1">Лавка</span>
+                <span class="text-[10px] font-bold mt-0.5">Лавка</span>
             </button>
-            <button onclick="app.showScreen('screen-admin')" class="nav-btn flex flex-col items-center p-2 text-gray-400" data-screen="screen-admin">
+            <button onclick="app.showScreen('screen-admin')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-admin">
                 <span class="text-xl">⚙️</span>
-                <span class="text-xs mt-1">Админ</span>
+                <span class="text-[10px] font-bold mt-0.5">Админ</span>
             </button>
         </nav>
 
-        <!-- Уведомления -->
-        <div id="toast-container" class="fixed top-4 left-1/2 transform -translate-x-1/2 z-[100] space-y-2 w-[90%] max-w-[400px] pointer-events-none"></div>
+        <!-- Toasts -->
+        <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] space-y-2 w-[90%] max-w-[400px] pointer-events-none"></div>
 
-        <!-- Модальное окно товара -->
-        <div id="product-modal" class="fixed inset-0 bg-black bg-opacity-50 z-[90] hidden items-center justify-center p-4" onclick="if(event.target===this) app.closeProductModal()">
-            <div id="product-modal-content" class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"></div>
+        <!-- Модалка -->
+        <div id="product-modal" class="fixed inset-0 bg-black/60 z-[90] hidden items-end sm:items-center justify-center" onclick="if(event.target===this) app.closeProductModal()">
+            <div id="product-modal-content" class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-[430px] max-h-[90vh] overflow-y-auto"></div>
         </div>
 
     </div>
 
-    <!-- Подключение логики -->
     <script src="data.js"></script>
     <script src="app.js"></script>
 </body>
