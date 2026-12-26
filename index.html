@@ -14,7 +14,7 @@
     
     <!-- Яндекс Карты JS API 2.1 -->
     <!-- ВАЖНО: замените YOUR_YANDEX_MAPS_API_KEY на свой ключ с developer.tech.yandex.ru -->
-       <script src="https://api-maps.yandex.ru/2.1/?apikey=dc2c06a2-1407-49f6-a81d-856fc351f409&lang=ru_RU" type="text/javascript"></script>
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=YOUR_YANDEX_MAPS_API_KEY&lang=ru_RU" type="text/javascript"></script>
     
     <!-- Настройка Tailwind -->
     <script>
@@ -114,7 +114,7 @@
             <div id="screen-vendor" class="screen hidden p-4 space-y-4">
                 <div class="bg-brand-50 p-4 rounded-xl border border-brand-100">
                     <div class="flex items-center justify-between mb-2">
-                        <select id="vendor-stall-selector" class="bg-white border border-brand-200 rounded-lg px-3 py-2 text-sm font-semibold text-brand-900" onchange="app.switchVendorStall(this.value)"></select>
+                        <select id="vendor-stall-selector" class="bg-white border border-brand-200 rounded-lg px-3 py-2 text-sm font-semibold text-brand-900 flex-1" onchange="app.switchVendorStall(this.value)"></select>
                     </div>
                     <p class="text-sm text-brand-700">Выручка за смену: <span id="vendor-revenue" class="font-bold">0 ₽</span></p>
                 </div>
@@ -124,11 +124,15 @@
                     <h3 class="font-semibold mb-2 flex items-center gap-2">🤖 ИИ-помощник лавки</h3>
                     <textarea id="ai-vendor-input" class="w-full p-3 border border-gray-300 rounded-lg text-sm mb-2" rows="3" placeholder="Например: 'Вырезка говяжья 950, творог 380, сметана закончилась'"></textarea>
                     <div class="flex gap-2">
-                        <label class="flex-1 bg-white border border-gray-300 text-gray-700 py-2 px-3 rounded-lg text-sm text-center cursor-pointer hover:bg-gray-50">
-                            📎 Excel/CSV
+                        <label class="flex-1 bg-white border border-gray-300 text-gray-700 py-2 px-2 rounded-lg text-sm text-center cursor-pointer hover:bg-gray-50">
+                            📷 Фото
+                            <input type="file" id="vendor-photo-upload" accept="image/*" capture="environment" class="hidden" onchange="app.handleVendorPhotoUpload(this)">
+                        </label>
+                        <label class="flex-1 bg-white border border-gray-300 text-gray-700 py-2 px-2 rounded-lg text-center cursor-pointer hover:bg-gray-50">
+                            📎 Excel
                             <input type="file" id="vendor-file-upload" accept=".xlsx,.xls,.csv,.txt" class="hidden" onchange="app.handleVendorFileUpload(this)">
                         </label>
-                        <button onclick="app.processVendorAIRequest()" class="flex-1 bg-brand-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-brand-700">Обновить</button>
+                        <button onclick="app.processVendorAIRequest()" class="flex-1 bg-brand-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-brand-700">🤖 Понять</button>
                     </div>
                     <div id="ai-vendor-preview" class="mt-3 hidden"></div>
                 </div>
