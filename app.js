@@ -1,6 +1,6 @@
 // ============================================================
-// БИЗНЕС-ЛОГИКА "БазарЛавка" v3
-// Галерея фото, остатки, юр. блоки РФ, ИИ-заполнение карточки
+// БИЗНЕС-ЛОГИКА "БазарЛавка" v4
+// Авторизация + роли + галерея + остатки + юр. блоки РФ
 // ============================================================
 
 const AI_ENDPOINT = '/api/ai';
@@ -50,7 +50,6 @@ function cleanName(name) {
     return (name || '').toLowerCase().split('').filter(c => allowed.includes(c)).join('').trim();
 }
 
-// Сжатие одного изображения в base64
 function compressImage(file) {
     return new Promise(resolve => {
         const reader = new FileReader();
@@ -70,11 +69,10 @@ function compressImage(file) {
     });
 }
 
-// Сжатие нескольких изображений (для галереи)
 async function compressImages(files) {
     const results = [];
     for (const file of files) {
-        if (file && file.type.startsWith('image/')) {
+        if (file && file.type && file.type.startsWith('image/')) {
             results.push(await compressImage(file));
         }
     }
@@ -88,30 +86,138 @@ const app = {
     aiBusy: false,
     chatHistory: [],
     mapExpanded: false,
-    // Временное хранилище для модалки редактирования товара (галерея)
     editingImages: [],
+    initialized: false,
 
+    // ===== ИНИЦИАЛИЗАЦИЯ =====
     init() {
-        this.chatHistory = [{
-            role: 'assistant',
-            text: 'Привет! 👋 Я ваш ИИ-помощник. Пришлите фото ценника, прайс из 1С/Excel или просто напишите, что у вас есть — я создам карточки товаров и заполню КБЖУ по ТР ТС 022/2011.'
-        }];
-        this.initMap();
-        this.renderCategories();
-        this.renderProducts();
-        this.renderStalls();
-        this.renderVendorStallSelector();
-        this.renderVendorProducts();
-        this.renderChat();
-        this.renderPickerOrders();
-        this.renderAdmin();
-        this.updateCartBadge();
-        this.updateHeaderMarket();
+        this.initLoginListeners();
+        this.checkAuth();
+    },
 
-        const desktopBtn = document.getElementById('header-market-btn');
-        if (desktopBtn) desktopBtn.onclick = () => this.openMarketPicker();
-        const mobileBtn = document.getElementById('header-market-btn-mobile');
-        if (mobileBtn) mobileBtn.onclick = () => this.openMarketPicker();
+    checkAuth() {
+        const user = DB.getCurrentUser();
+        if (user) {
+            this.showMainApp();
+        } else {
+            const loginScreen = document.getElementById('screen-login');
+            const mainApp = document.getElementById('main-app');
+            if (loginScreen) loginScreen.classList.remove('hidden');
+            if (mainApp) mainApp.classList.add('hidden');
+        }
+    },
+
+    initLoginListeners() {
+        const roleSelect = document.getElementById('login-role');
+        if (roleSelect) {
+            roleSelect.onchange = () => {
+                const vendorFields = document.getElementById('vendor-login-fields');
+                if (vendorFields) {
+                    if (roleSelect.value === 'vendor') vendorFields.classList.remove('hidden');
+                    else vendorFields.classList.add('hidden');
+                }
+            };
+        }
+    },
+
+    doLogin() {
+        const phone = document.getElementById('login-phone').value.trim();
+        const role = document.getElementById('login-role').value;
+
+        if (!phone) { this.showToast('⚠️ Введите телефон'); return; }
+
+        if (role === 'vendor') {
+            const login = document.getElementById('login-vendor-login').value.trim();
+            const pin = document.getElementById('login-vendor-pin').value.trim();
+            const stall = DB.stalls.find(s => s.login === login && s.pin === pin);
+            if (!stall) { this.showToast('⚠️ Неверный логин или PIN'); return; }
+            DB.currentVendorStallId = stall.id;
+            DB.save(DB_KEYS.CURRENT_VENDOR, stall.id);
+            DB.login(phone, 'vendor');
+        } else {
+            DB.login(phone, role);
+        }
+
+        this.showMainApp();
+        this.showToast('✅ Добро пожаловать, ' + DB.getCurrentUser().name + '!');
+    },
+
+    doLogout() {
+        DB.logout();
+        const loginScreen = document.getElementById('screen-login');
+        const mainApp = document.getElementById('main-app');
+        if (loginScreen) loginScreen.classList.remove('hidden');
+        if (mainApp) mainApp.classList.add('hidden');
+        this.showToast('👋 Вы вышли из системы');
+    },
+
+    showLoginScreen(role) {
+        const loginScreen = document.getElementById('screen-login');
+        const mainApp = document.getElementById('main-app');
+        if (loginScreen) loginScreen.classList.remove('hidden');
+        if (mainApp) mainApp.classList.add('hidden');
+        const roleSelect = document.getElementById('login-role');
+        if (roleSelect) {
+            roleSelect.value = role;
+            roleSelect.onchange();
+        }
+    },
+
+    showMainApp() {
+        const loginScreen = document.getElementById('screen-login');
+        const mainApp = document.getElementById('main-app');
+        if (loginScreen) loginScreen.classList.add('hidden');
+        if (mainApp) mainApp.classList.remove('hidden');
+
+        const user = DB.getCurrentUser();
+        if (!user) return;
+
+        // Управление видимостью вкладок по роли
+        const roleVisibility = {
+            'screen-buyer': true, // все видят витрину
+            'screen-picker': DB.isPicker() || DB.isAdmin(),
+            'screen-vendor': DB.isVendor() || DB.isAdmin(),
+            'screen-admin': DB.isAdmin()
+        };
+
+        ['screen-buyer', 'screen-picker', 'screen-vendor', 'screen-admin'].forEach(screenId => {
+            const visible = roleVisibility[screenId];
+            document.querySelectorAll('[data-screen="' + screenId + '"]').forEach(el => {
+                el.style.display = visible ? '' : 'none';
+            });
+        });
+
+        // Открываем первый доступный экран
+        let firstScreen = 'screen-buyer';
+        if (DB.isPicker() && !DB.isCustomer()) firstScreen = 'screen-picker';
+        else if (DB.isVendor()) firstScreen = 'screen-vendor';
+        else if (DB.isAdmin()) firstScreen = 'screen-admin';
+
+        if (!this.initialized) {
+            this.initialized = true;
+            this.chatHistory = [{
+                role: 'assistant',
+                text: 'Привет! 👋 Я ваш ИИ-помощник. Пришлите фото ценника, прайс из 1С/Excel или просто напишите, что у вас есть.'
+            }];
+            this.initMap();
+            this.renderCategories();
+            this.renderProducts();
+            this.renderStalls();
+            this.renderVendorStallSelector();
+            this.renderVendorProducts();
+            this.renderChat();
+            this.renderPickerOrders();
+            this.renderAdmin();
+            this.updateCartBadge();
+            this.updateHeaderMarket();
+
+            const desktopBtn = document.getElementById('header-market-btn');
+            if (desktopBtn) desktopBtn.onclick = () => this.openMarketPicker();
+            const mobileBtn = document.getElementById('header-market-btn-mobile');
+            if (mobileBtn) mobileBtn.onclick = () => this.openMarketPicker();
+        }
+
+        this.showScreen(firstScreen);
     },
 
     // ===== КАРТА =====
@@ -394,7 +500,7 @@ const app = {
     },
     pickMarketFromModal(id) { this.closeProductModal(); this.selectMarket(id); },
 
-    // ===== МОДАЛКА ТОВАРА (с галереей и юр-блоками) =====
+    // ===== МОДАЛКА ТОВАРА =====
     openProductModal(pid) {
         const p = DB.getProduct(pid);
         if (!p) return;
@@ -404,7 +510,6 @@ const app = {
         const content = document.getElementById('product-modal-content');
         const isMeat = p.categoryId === 'meat';
 
-        // Галерея
         const images = p.images && p.images.length ? p.images : [];
         const mainImg = images.length ? images[0] : null;
         let galleryHTML = '<div class="h-56 bg-gray-100 rounded-2xl flex items-center justify-center text-6xl mb-2 overflow-hidden relative">' +
@@ -412,7 +517,6 @@ const app = {
             (images.length > 1 ? '<div class="absolute bottom-2 left-2 right-2 flex gap-1 justify-center">' + images.map((img, idx) => '<img src="' + img + '" class="w-12 h-12 rounded-lg object-cover cursor-pointer border-2 ' + (idx === 0 ? 'border-brand-500' : 'border-white') + '" onclick="app.switchGalleryImage(' + idx + ')">').join('') + '</div>' : '') +
         '</div>';
 
-        // КБЖУ
         const nutritionHTML = p.nutrition ?
             '<div class="mt-3 bg-gray-50 rounded-xl p-3">' +
                 '<div class="text-xs font-bold text-gray-700 mb-2">Пищевая ценность на 100 г</div>' +
@@ -424,14 +528,12 @@ const app = {
                 '</div>' +
             '</div>' : '';
 
-        // Сворачиваемый состав
         const ingredientsHTML = p.ingredients ?
             '<details class="mt-2 bg-gray-50 rounded-xl p-3">' +
                 '<summary class="text-xs font-bold text-gray-700 cursor-pointer">Состав</summary>' +
                 '<div class="text-xs text-gray-600 mt-2">' + p.ingredients + '</div>' +
             '</details>' : '';
 
-        // Юр-блок: документы качества
         let docHTML = '';
         if (p.docType === 'mercury') {
             docHTML = '<div class="mt-2 bg-green-50 border border-green-200 rounded-xl p-3">' +
@@ -452,7 +554,6 @@ const app = {
             '</div>';
         }
 
-        // Таблица характеристик
         const manufacturer = stall ? (stall.legalName || stall.name) : '';
         const detailsHTML =
             '<div class="mt-3 bg-gray-50 rounded-xl p-3">' +
@@ -505,7 +606,6 @@ const app = {
         modal.dataset.currentImageIndex = idx;
         const mainImg = document.getElementById('gallery-main');
         if (mainImg) mainImg.src = p.images[idx];
-        // Обновить рамку миниатюр
         const thumbs = modal.querySelectorAll('#product-modal-content img[onclick^="app.switchGalleryImage"]');
         thumbs.forEach((t, i) => {
             t.className = 'w-12 h-12 rounded-lg object-cover cursor-pointer border-2 ' + (i === idx ? 'border-brand-500' : 'border-white');
@@ -636,7 +736,7 @@ const app = {
         this.showToast(added ? '🛒 Добавлено: ' + added : '⚠️ Не нашёл');
     },
 
-    // ===== ОПЛАТА (со списанием остатков) =====
+    // ===== ОПЛАТА =====
     processPayment() {
         if (DB.cart.length === 0) return;
         let sub = 0, weightedSub = 0;
@@ -649,9 +749,8 @@ const app = {
         const reserve = Math.round(weightedSub * DB.settings.reservePercent / 100);
         const delivery = sub >= DB.settings.freeDeliveryThreshold ? 0 : DB.settings.deliveryFee;
         const total = Math.round(sub + reserve + DB.settings.assemblyFee + delivery);
-        const order = { status: 'new', customer: { name: 'Вы (демо)', phone: '+7 (___) ___-__-__', address: 'Набережные Челны, пр. Московский, 89' }, items, subtotal: Math.round(sub), reserve, total, actualTotal: null, refund: null };
+        const order = { status: 'new', customer: { name: DB.getCurrentUser() ? DB.getCurrentUser().name : 'Вы (демо)', phone: DB.getCurrentUser() ? DB.getCurrentUser().phone : '+7 (___) ___-__-__', address: 'Набережные Челны, пр. Московский, 89' }, items, subtotal: Math.round(sub), reserve, total, actualTotal: null, refund: null };
         DB.addOrder(order);
-        // Списываем остатки
         items.forEach(item => DB.decrementStock(item.productId, item.weight));
         DB.clearCart(); this.updateCartBadge(); this.showOrderStatus(order); this.showToast('✅ Заказ оплачен!');
     },
@@ -855,7 +954,6 @@ const app = {
     },
     toggleProductStock(pid, inStock) { DB.updateProduct(pid, { inStock }); this.showToast(inStock ? '✅ На витрине' : '⏸ Скрыт'); this.renderVendorProducts(); },
 
-    // ===== РЕДАКТИРОВАНИЕ ТОВАРА (с галереей и ИИ) =====
     editProduct(pid) {
         const p = DB.getProduct(pid);
         const modal = document.getElementById('product-modal');
@@ -907,7 +1005,6 @@ const app = {
         modal.classList.remove('hidden'); modal.classList.add('flex');
         this.renderEditingImages();
 
-        // Переключатель полей декларации
         const doctypeSelect = document.getElementById('edit-prod-doctype');
         if (doctypeSelect) {
             doctypeSelect.onchange = () => {
@@ -942,7 +1039,7 @@ const app = {
     async addEditingImages(input) {
         if (!input.files || !input.files.length) return;
         const newImages = await compressImages(Array.from(input.files));
-        this.editingImages = this.editingImages.concat(newImages).slice(0, 5); // макс 5 фото
+        this.editingImages = this.editingImages.concat(newImages).slice(0, 5);
         this.renderEditingImages();
         input.value = '';
     },
@@ -1014,7 +1111,6 @@ const app = {
         this.closeProductModal(); this.renderVendorProducts(); this.showToast('✅ Сохранено');
     },
 
-    // ===== ДОБАВЛЕНИЕ ТОВАРА =====
     openAddProductModal() {
         const modal = document.getElementById('product-modal');
         const content = document.getElementById('product-modal-content');
@@ -1091,8 +1187,34 @@ const app = {
         }
         input.value = '';
     },
-    setNewMainImage(idx) { if (idx <= 0) return; const img = this.editingImages.splice(idx, 1)[0]; this.editingImages.unshift(img); this.addNewImages({ files: [], value: '' }); const list = document.getElementById('new-images-list'); if (list) { list.innerHTML = ''; this.editingImages.forEach((im, i) => { const wrap = document.createElement('div'); wrap.className = 'relative w-20 h-20'; wrap.innerHTML = '<img src="' + im + '" class="w-full h-full object-cover rounded-lg border-2 ' + (i === 0 ? 'border-brand-500' : 'border-gray-200') + '">' + (i > 0 ? '<button onclick="app.setNewMainImage(' + i + ')" class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full text-[10px] shadow">⭐</button>' : '<div class="absolute top-0.5 left-0.5 w-5 h-5 bg-brand-500 rounded-full text-white text-[10px] flex items-center justify-center shadow">★</div>') + '<button onclick="app.removeNewImage(' + i + ')" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs shadow">×</button>'; list.appendChild(wrap); }); } },
-    removeNewImage(idx) { this.editingImages.splice(idx, 1); this.addNewImages({ files: [], value: '' }); const list = document.getElementById('new-images-list'); if (list) { list.innerHTML = ''; if (this.editingImages.length === 0) list.innerHTML = '<div class="text-[10px] text-gray-400 italic">Фото не добавлены</div>'; else this.editingImages.forEach((im, i) => { const wrap = document.createElement('div'); wrap.className = 'relative w-20 h-20'; wrap.innerHTML = '<img src="' + im + '" class="w-full h-full object-cover rounded-lg border-2 ' + (i === 0 ? 'border-brand-500' : 'border-gray-200') + '">' + (i > 0 ? '<button onclick="app.setNewMainImage(' + i + ')" class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full text-[10px] shadow">⭐</button>' : '<div class="absolute top-0.5 left-0.5 w-5 h-5 bg-brand-500 rounded-full text-white text-[10px] flex items-center justify-center shadow">★</div>') + '<button onclick="app.removeNewImage(' + i + ')" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs shadow">×</button>'; list.appendChild(wrap); }); } },
+    setNewMainImage(idx) {
+        if (idx <= 0) return;
+        const img = this.editingImages.splice(idx, 1)[0];
+        this.editingImages.unshift(img);
+        this.refreshNewImagesList();
+    },
+    removeNewImage(idx) {
+        this.editingImages.splice(idx, 1);
+        this.refreshNewImagesList();
+    },
+    refreshNewImagesList() {
+        const list = document.getElementById('new-images-list');
+        if (!list) return;
+        list.innerHTML = '';
+        if (this.editingImages.length === 0) {
+            list.innerHTML = '<div class="text-[10px] text-gray-400 italic">Фото не добавлены</div>';
+            return;
+        }
+        this.editingImages.forEach((img, i) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'relative w-20 h-20';
+            wrap.innerHTML =
+                '<img src="' + img + '" class="w-full h-full object-cover rounded-lg border-2 ' + (i === 0 ? 'border-brand-500' : 'border-gray-200') + '">' +
+                (i > 0 ? '<button onclick="app.setNewMainImage(' + i + ')" class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full text-[10px] shadow">⭐</button>' : '<div class="absolute top-0.5 left-0.5 w-5 h-5 bg-brand-500 rounded-full text-white text-[10px] flex items-center justify-center shadow">★</div>') +
+                '<button onclick="app.removeNewImage(' + i + ')" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs shadow">×</button>';
+            list.appendChild(wrap);
+        });
+    },
 
     async fillNewCardWithAI() {
         const name = document.getElementById('new-prod-name').value.trim();
@@ -1168,7 +1290,6 @@ const app = {
         return descs[categoryId] || 'Свежий фермерский продукт.';
     },
 
-    // ===== НАСТРОЙКИ ЛАВКИ (с реквизитами) =====
     openStallSettings() {
         const stall = DB.getStall(DB.currentVendorStallId);
         const modal = document.getElementById('product-modal');
