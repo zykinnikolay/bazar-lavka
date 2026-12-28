@@ -16,17 +16,17 @@
 <body>
     <div id="app-shell" class="min-h-screen bg-surface">
 
-        <!-- ЭКРАН ВХОДА -->
+        <!-- ЭКРАН ВХОДА ПАРТНЁРОВ (лавка/сборщик/курьер/админ) -->
         <div id="screen-login" class="min-h-screen flex items-center justify-center p-4">
             <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full">
                 <div class="text-center mb-6">
                     <div class="w-20 h-20 mx-auto bg-gradient-to-br from-brand-500 to-brand-700 rounded-2xl flex items-center justify-center text-4xl mb-4">🥬</div>
                     <h1 class="text-3xl font-extrabold text-gray-900">БазарЛавка</h1>
-                    <p class="text-sm text-gray-500 mt-2">Свежие продукты с фермерских рынков</p>
+                    <p class="text-sm text-gray-500 mt-2">Вход для партнёров платформы</p>
                 </div>
                 <div class="space-y-3">
                     <div><label class="text-xs text-gray-600 font-semibold">Телефон</label><input id="login-phone" type="tel" placeholder="+7 (___) ___-__-__" class="field-input mt-1" value="+7 (999) 000-00-01"></div>
-                    <div><label class="text-xs text-gray-600 font-semibold">Кто вы?</label><select id="login-role" class="field-select mt-1"><option value="customer">🛒 Покупатель</option><option value="picker">📦 Сборщик</option><option value="courier">🚚 Курьер</option><option value="vendor">🧑‍🌾 Продавец (лавка)</option><option value="admin">⚙️ Администратор</option></select></div>
+                    <div><label class="text-xs text-gray-600 font-semibold">Кто вы?</label><select id="login-role" class="field-select mt-1"><option value="picker">📦 Сборщик</option><option value="courier">🚚 Курьер</option><option value="vendor">🧑‍🌾 Продавец (лавка)</option><option value="admin">⚙️ Администратор</option></select></div>
                     <div id="vendor-login-fields" class="hidden space-y-2">
                         <div><label class="text-xs text-gray-600 font-semibold">Логин лавки</label><input id="login-vendor-login" type="text" placeholder="rustam" class="field-input mt-1"></div>
                         <div><label class="text-xs text-gray-600 font-semibold">PIN-код (4 цифры)</label><input id="login-vendor-pin" type="password" maxlength="4" placeholder="1234" class="field-input mt-1"></div>
@@ -37,12 +37,14 @@
                 <div class="mt-6 pt-4 border-t border-gray-200">
                     <div class="text-[10px] text-gray-400 text-center mb-2">Тестовые аккаунты:</div>
                     <div class="text-[10px] text-gray-500 space-y-1">
-                        <div>🛒 Клиент: <b>+7 (999) 000-00-01</b></div>
                         <div>📦 Сборщик: <b>+7 (999) 000-00-02</b></div>
                         <div>🚚 Курьер: <b>+7 (999) 000-00-04</b></div>
                         <div>⚙️ Админ: <b>+7 (999) 000-00-03</b></div>
                         <div>🧑‍🌾 Лавка: логин <b>rustam</b>, PIN <b>1234</b></div>
                     </div>
+                </div>
+                <div class="mt-4 text-center">
+                    <button onclick="app.showBuyerHome()" class="text-xs text-gray-500 hover:text-brand-600 underline">← Вернуться на витрину (для покупателей)</button>
                 </div>
             </div>
         </div>
@@ -71,18 +73,14 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <button onclick="app.showScreen('screen-buyer')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-buyer">🏪 Витрина</button>
-                            <button onclick="app.showScreen('screen-picker')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-picker">📦 Сборка</button>
-                            <button onclick="app.showScreen('screen-courier')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-courier">🚚 Курьер</button>
-                            <button onclick="app.showScreen('screen-vendor')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-vendor">🧑‍🌾 Лавка</button>
-                            <button onclick="app.showScreen('screen-admin')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-admin">⚙️ Админ</button>
-                            <button onclick="app.showScreen('screen-editor')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-editor">✏️ Редактор</button>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button onclick="app.showScreen('screen-cart')" class="relative w-12 h-12 rounded-xl bg-brand-50 flex items-center justify-center text-brand-700 hover:bg-brand-100 transition">
+                            <button id="auth-btn" onclick="app.openCustomerAuth()" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-bold flex items-center gap-2">
+                                <span>👤</span>
+                                <span id="auth-btn-text">Войти</span>
+                            </button>
+                            <button onclick="app.showScreen('screen-cart')" class="relative w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center text-gray-700 hover:bg-gray-200 transition">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                                 <span id="cart-badge" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full hidden">0</span>
                             </button>
-                            <button onclick="app.doLogout()" class="px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100" title="Выйти">🚪</button>
                         </div>
                     </div>
                 </div>
@@ -102,11 +100,11 @@
                             </button>
                         </div>
                     </div>
+                    <button onclick="app.openCustomerAuth()" class="w-10 h-10 rounded-xl bg-red-600 flex items-center justify-center text-white font-bold text-xs">👤</button>
                     <button onclick="app.showScreen('screen-cart')" class="relative w-10 h-10 rounded-xl bg-brand-50 flex items-center justify-center text-brand-700">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                         <span id="cart-badge-mobile" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full hidden">0</span>
                     </button>
-                    <button onclick="app.doLogout()" class="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center text-gray-600" title="Выйти">🚪</button>
                 </div>
                 <div class="search-bar flex items-center gap-2 bg-gray-100 rounded-xl px-3 py-2">
                     <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -171,7 +169,7 @@
                                             <div class="min-w-0"><div id="stall-title" class="font-bold text-sm text-gray-900 truncate">Прилавок №4 • Мясная лавка Рустама</div><div class="flex items-center gap-1.5 mt-0.5"><span class="w-1.5 h-1.5 rounded-full bg-green-500"></span><span class="text-xs text-green-700 font-semibold">Открыта</span></div><div id="stall-legal" class="text-[10px] text-gray-500 mt-0.5 truncate">ИП Ахметов Р.И. • ИНН 165001234567</div></div>
                                             <button onclick="app.openStallSettings()" class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
                                         </div>
-                                       <div id="vendor-stall-selector-wrap" class="mt-2"></div>
+                                        <div id="vendor-stall-selector-wrap" class="mt-2"></div>
                                     </div>
                                 </div>
                                 <div class="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2">
@@ -272,13 +270,13 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px] text-gray-500">
                         <div><div class="font-bold text-gray-700 mb-1">О платформе</div>«БазарЛавка» — цифровая платформа фермерских рынков. Оператор: ООО «БазарЛавка», ИНН 1650000000.</div>
                         <div><div class="font-bold text-gray-700 mb-1">Маркировка и качество</div>Вся продукция сопровождается документами по <b>ТР ТС 022/2011</b> и <b>ТР ТС 033/2013</b>. Сырое мясо, рыба, молоко, мёд — ветсанэкспертиза (ФГИС «Меркурий»); переработанная — декларация соответствия.</div>
-                        <div><div class="font-bold text-gray-700 mb-1">Для бизнеса</div><a href="#" onclick="app.showLoginScreen('vendor');return false;" class="text-brand-600 hover:underline">Войти как продавец</a> · <a href="#" onclick="app.showLoginScreen('courier');return false;" class="text-brand-600 hover:underline">Курьер</a> · <a href="#" onclick="app.showLoginScreen('admin');return false;" class="text-brand-600 hover:underline">Администратор</a><div class="mt-1">Работает по ФЗ № 289-ФЗ.</div></div>
+                        <div><div class="font-bold text-gray-700 mb-1">Для бизнеса</div><a href="#" onclick="app.showLoginScreen('vendor');return false;" class="text-brand-600 hover:underline">Войти как продавец</a> · <a href="#" onclick="app.showLoginScreen('courier');return false;" class="text-brand-600 hover:underline">Курьер</a> · <a href="#" onclick="app.showLoginScreen('picker');return false;" class="text-brand-600 hover:underline">Сборщик</a> · <a href="#" onclick="app.showLoginScreen('admin');return false;" class="text-brand-600 hover:underline">Администратор</a><div class="mt-1">Работает по ФЗ № 289-ФЗ.</div></div>
                     </div>
                     <div class="text-[10px] text-gray-400 mt-4 pt-3 border-t border-gray-100">© 2026 БазарЛавка. Цены на весовые товары могут отличаться на ±10% при взвешивании.</div>
                 </div>
             </footer>
 
-            <!-- МОБИЛЬНАЯ НАВИГАЦИЯ -->
+            <!-- МОБИЛЬНАЯ НАВИГАЦИЯ (только для партнёров, покупатель не видит) -->
             <nav id="bottom-nav" class="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-lg border-t border-gray-200 flex justify-around py-2 pb-3 z-40 shadow-lg">
                 <button onclick="app.showScreen('screen-buyer')" class="nav-btn active flex flex-col items-center py-1 px-2" data-screen="screen-buyer"><span class="text-xl">🏪</span><span class="text-[10px] font-bold mt-0.5">Витрина</span></button>
                 <button onclick="app.showScreen('screen-picker')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-picker"><span class="text-xl">📦</span><span class="text-[10px] font-bold mt-0.5">Сборка</span></button>
@@ -289,6 +287,36 @@
 
             <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[100] space-y-2 w-[90%] max-w-[400px] pointer-events-none"></div>
             <div id="product-modal" class="fixed inset-0 bg-black/60 z-[90] hidden items-center justify-center p-4" onclick="if(event.target===this) app.closeProductModal()"><div id="product-modal-content" class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"></div></div>
+
+            <!-- МОДАЛКА ВХОДА ПОКУПАТЕЛЯ (как у Пятёрочки) -->
+            <div id="customer-auth-modal" class="fixed inset-0 bg-black/60 z-[95] hidden items-center justify-center p-4" onclick="if(event.target===this) app.closeCustomerAuth()">
+                <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden">
+                    <div class="p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-xl font-extrabold text-gray-900">Вход или регистрация</h3>
+                            <button onclick="app.closeCustomerAuth()" class="text-gray-400 text-2xl hover:text-gray-600">×</button>
+                        </div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="text-xs text-gray-600 font-semibold">Номер телефона</label>
+                                <input id="cust-auth-phone" type="tel" placeholder="+7 (___) ___-__-__" class="field-input mt-1" value="+7">
+                            </div>
+                            <button onclick="app.sendCustomerSms()" class="btn-primary w-full py-3 text-sm font-bold">Получить код</button>
+                            <div id="cust-sms-block" class="hidden space-y-3 pt-2 border-t border-gray-100">
+                                <div>
+                                    <label class="text-xs text-gray-600 font-semibold">Код из SMS</label>
+                                    <input id="cust-auth-code" type="text" maxlength="4" placeholder="0000" class="field-input mt-1 text-center text-2xl tracking-widest font-bold">
+                                </div>
+                                <button onclick="app.verifyCustomerSms()" class="bg-green-600 hover:bg-green-700 text-white w-full py-3 rounded-xl font-bold text-sm">Подтвердить</button>
+                                <p class="text-[10px] text-gray-400 text-center">Демо-код: <b>1234</b></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 px-6 py-3 text-[10px] text-gray-500 text-center border-t border-gray-100">
+                        Нажимая «Получить код», вы соглашаетесь с обработкой персональных данных
+                    </div>
+                </div>
+            </div>
 
         </div>
     </div>
