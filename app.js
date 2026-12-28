@@ -1,6 +1,6 @@
 // ============================================================
-// БИЗНЕС-ЛОГИКА "БазарЛавка" v6
-// Левая колонка категорий + поиск как в Самокате + адрес доставки
+// БИЗНЕС-ЛОГИКА "БазарЛавка" v7
+// Левая колонка с аккордеоном + поиск по лавкам + корзина
 // ============================================================
 
 const AI_ENDPOINT = '/api/ai';
@@ -87,6 +87,7 @@ const app = {
     pendingRegistration: null,
     currentCategoryId: null,
     currentSubcategoryId: null,
+    currentViewTab: 'all',
 
     init() {
         this.initLoginListeners();
@@ -107,10 +108,9 @@ const app = {
         this.showScreen('screen-buyer');
         if (!this.initialized) {
             this.initialized = true;
-            this.chatHistory = [{ role: 'assistant', text: 'Привет! 👋 Я ИИ-помощник. Пришлите фото ценника, прайс из 1С или напишите, что у вас есть.' }];
+            this.chatHistory = [{ role: 'assistant', text: 'Привет! 👋 Я ИИ-помощник.' }];
             this.initMap();
             this.renderCategorySidebar();
-            this.renderSubcategoryChips();
             this.renderProductsByCategory();
             this.renderStalls();
             this.renderVendorStallSelector();
@@ -213,7 +213,6 @@ const app = {
             this.chatHistory = [{ role: 'assistant', text: 'Привет! 👋 Я ИИ-помощник.' }];
             this.initMap();
             this.renderCategorySidebar();
-            this.renderSubcategoryChips();
             this.renderProductsByCategory();
             this.renderStalls();
             this.renderVendorStallSelector();
@@ -328,64 +327,79 @@ const app = {
         window.scrollTo(0, 0);
     },
 
-    // ===== ЛЕВАЯ КОЛОНКА КАТЕГОРИЙ =====
+    // ===== ЛЕВАЯ КОЛОНКА С АККОРДЕОНОМ =====
     renderCategorySidebar() {
         const sidebar = document.getElementById('category-sidebar');
         if (!sidebar) return;
         sidebar.innerHTML = '';
+        
         const allBtn = document.createElement('button');
         const allActive = !this.currentCategoryId;
         allBtn.className = 'category-sidebar-btn w-full text-left px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 ' + (allActive ? 'bg-brand-500 text-white' : 'text-gray-700 hover:bg-gray-100');
-        allBtn.innerHTML = '<span class="text-lg">🛍️</span><span class="flex-1">Все товары</span><span class="text-xs opacity-75">' + DB.getAvailableProducts(DB.currentMarketId).length + '</span>';
+        allBtn.innerHTML = '<span class="text-lg">🛍️</span><span class="flex-1 truncate">Все товары</span><span class="text-xs opacity-75">' + DB.getAvailableProducts(DB.currentMarketId).length + '</span>';
         allBtn.onclick = () => this.selectCategory(null);
         sidebar.appendChild(allBtn);
+        
         DB.categories.forEach(cat => {
             const count = DB.getProductsByCategory(cat.id, DB.currentMarketId).length;
-            const btn = document.createElement('button');
             const isActive = this.currentCategoryId === cat.id;
-            btn.className = 'category-sidebar-btn w-full text-left px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 ' + (isActive ? 'bg-brand-500 text-white' : 'text-gray-700 hover:bg-gray-100');
-            btn.innerHTML = '<span class="text-lg">' + cat.emoji + '</span><span class="flex-1 truncate">' + cat.name + '</span><span class="text-xs opacity-75">' + count + '</span>';
-            btn.onclick = () => this.selectCategory(cat.id);
-            sidebar.appendChild(btn);
+            
+            const catBtn = document.createElement('button');
+            catBtn.className = 'category-sidebar-btn w-full text-left px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 ' + (isActive ? 'bg-brand-500 text-white' : 'text-gray-700 hover:bg-gray-100');
+            catBtn.innerHTML = '<span class="text-lg">' + cat.emoji + '</span><span class="flex-1 truncate">' + cat.name + '</span><span class="text-xs opacity-75">' + count + '</span><span class="ml-1 transition-transform text-[10px] ' + (isActive ? 'rotate-180' : '') + '">▼</span>';
+            catBtn.onclick = () => this.toggleCategory(cat.id);
+            sidebar.appendChild(catBtn);
+            
+            // Подкатегории аккордеоном
+            if (isActive) {
+                const subcats = DB.getSubcategoriesByCategory(cat.id);
+                const subContainer = document.createElement('div');
+                subContainer.className = 'ml-4 mt-1 space-y-1 pb-1';
+                
+                const allSubBtn = document.createElement('button');
+                const allSubActive = !this.currentSubcategoryId;
+                allSubBtn.className = 'w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium transition ' + (allSubActive ? 'bg-brand-100 text-brand-700' : 'text-gray-600 hover:bg-gray-100');
+                allSubBtn.textContent = 'Все';
+                allSubBtn.onclick = () => this.selectSubcategory(null);
+                subContainer.appendChild(allSubBtn);
+                
+                subcats.forEach(sc => {
+                    const subBtn = document.createElement('button');
+                    const subActive = this.currentSubcategoryId === sc.id;
+                    subBtn.className = 'w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1 ' + (subActive ? 'bg-brand-100 text-brand-700' : 'text-gray-600 hover:bg-gray-100');
+                    subBtn.innerHTML = '<span>' + sc.emoji + '</span><span class="flex-1 truncate">' + sc.name + '</span>';
+                    subBtn.onclick = () => this.selectSubcategory(sc.id);
+                    subContainer.appendChild(subBtn);
+                });
+                
+                sidebar.appendChild(subContainer);
+            }
         });
+    },
+
+    toggleCategory(catId) {
+        if (this.currentCategoryId === catId) {
+            this.currentCategoryId = null;
+            this.currentSubcategoryId = null;
+        } else {
+            this.currentCategoryId = catId;
+            this.currentSubcategoryId = null;
+        }
+        this.renderCategorySidebar();
+        this.renderProductsByCategory();
     },
 
     selectCategory(catId) {
         this.currentCategoryId = catId;
         this.currentSubcategoryId = null;
         this.renderCategorySidebar();
-        this.renderSubcategoryChips();
         this.renderProductsByCategory();
-        if (window.innerWidth < 768) {
-            const title = document.getElementById('current-category-title');
-            if (title) title.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
     },
 
     selectSubcategory(subcatId) {
         this.currentSubcategoryId = subcatId;
-        this.renderSubcategoryChips();
+        this.renderCategorySidebar();
         this.renderProductsByCategory();
-    },
-
-    renderSubcategoryChips() {
-        const container = document.getElementById('subcategory-chips');
-        if (!container) return;
-        container.innerHTML = '';
-        const subcats = this.currentCategoryId ? DB.getSubcategoriesByCategory(this.currentCategoryId) : [];
-        const allChip = document.createElement('button');
-        allChip.className = 'flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition ' + (!this.currentSubcategoryId ? 'bg-brand-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200');
-        allChip.textContent = 'Все';
-        allChip.onclick = () => this.selectSubcategory(null);
-        container.appendChild(allChip);
-        subcats.forEach(sc => {
-            const chip = document.createElement('button');
-            const isActive = this.currentSubcategoryId === sc.id;
-            chip.className = 'flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition flex items-center gap-1 ' + (isActive ? 'bg-brand-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200');
-            chip.innerHTML = '<span>' + sc.emoji + '</span><span>' + sc.name + '</span>';
-            chip.onclick = () => this.selectSubcategory(sc.id);
-            container.appendChild(chip);
-        });
     },
 
     renderProductsByCategory() {
@@ -498,20 +512,40 @@ const app = {
         c.innerHTML = '';
         const h3 = document.getElementById('current-category-title');
         if (h3) h3.textContent = stall.name;
+        this.currentViewTab = 'all';
+        this.updateViewTabs();
         products.forEach(p => c.appendChild(this.createProductCard(p)));
+        document.getElementById('products-grid').scrollIntoView({ behavior: 'smooth' });
     },
 
     switchBuyerTab(tab) {
+        this.currentViewTab = tab;
+        this.updateViewTabs();
+        if (tab === 'all') this.renderProductsByCategory();
+        else if (tab === 'stalls') this.renderStalls();
+        else if (tab === 'sale') this.renderSaleProducts();
+    },
+
+    updateViewTabs() {
         const tabAll = document.getElementById('tab-all');
+        const tabStalls = document.getElementById('tab-stalls');
         const tabSale = document.getElementById('tab-sale');
-        if (tab === 'all') {
-            tabAll.className = 'tab-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-brand-500 text-white';
-            tabSale.className = 'tab-btn px-3 py-1.5 text-xs font-bold rounded-lg text-gray-500 hover:bg-gray-100';
-            this.renderProductsByCategory();
-        } else if (tab === 'sale') {
-            tabSale.className = 'tab-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-red-500 text-white';
-            tabAll.className = 'tab-btn px-3 py-1.5 text-xs font-bold rounded-lg text-gray-500 hover:bg-gray-100';
-            this.renderSaleProducts();
+        const stallsView = document.getElementById('buyer-stalls-view');
+        const productsGrid = document.getElementById('products-grid');
+        const subcategoryChips = document.getElementById('subcategory-chips');
+        
+        if (tabAll) tabAll.className = 'tab-btn px-3 py-1.5 text-xs font-bold rounded-lg ' + (this.currentViewTab === 'all' ? 'bg-brand-500 text-white' : 'text-gray-500 hover:bg-gray-100');
+        if (tabStalls) tabStalls.className = 'tab-btn px-3 py-1.5 text-xs font-bold rounded-lg ' + (this.currentViewTab === 'stalls' ? 'bg-brand-500 text-white' : 'text-gray-500 hover:bg-gray-100');
+        if (tabSale) tabSale.className = 'tab-btn px-3 py-1.5 text-xs font-bold rounded-lg ' + (this.currentViewTab === 'sale' ? 'bg-red-500 text-white' : 'text-gray-500 hover:bg-gray-100');
+        
+        if (this.currentViewTab === 'stalls') {
+            if (stallsView) stallsView.classList.remove('hidden');
+            if (productsGrid) productsGrid.classList.add('hidden');
+            if (subcategoryChips) subcategoryChips.classList.add('hidden');
+        } else {
+            if (stallsView) stallsView.classList.add('hidden');
+            if (productsGrid) productsGrid.classList.remove('hidden');
+            if (subcategoryChips) subcategoryChips.classList.remove('hidden');
         }
     },
 
@@ -532,15 +566,28 @@ const app = {
         const query = q.trim().toLowerCase();
         if (clearBtn) clearBtn.classList.toggle('hidden', !q);
         if (!query) { this.showSearchSuggestions(); return; }
+        
         const results = DB.getAvailableProducts(DB.currentMarketId).filter(p => p.name.toLowerCase().includes(query)).slice(0, 8);
         const subcats = DB.subcategories.filter(s => s.name.toLowerCase().includes(query)).slice(0, 4);
-        if (results.length === 0 && subcats.length === 0) {
+        const stalls = DB.getStallsByMarket(DB.currentMarketId).filter(s => s.name.toLowerCase().includes(query) || s.owner.toLowerCase().includes(query)).slice(0, 4);
+        
+        if (results.length === 0 && subcats.length === 0 && stalls.length === 0) {
             if (dd) { dd.classList.remove('hidden'); dd.innerHTML = '<div class="p-4 text-center text-gray-400 text-sm">Ничего не найдено по запросу "' + q + '"</div>'; }
             return;
         }
+        
         if (dd) {
             dd.classList.remove('hidden');
             let html = '';
+            
+            if (stalls.length > 0) {
+                html += '<div class="px-3 py-2 border-b border-gray-100"><div class="text-[10px] text-gray-500 uppercase font-bold mb-1.5">Лавки</div><div class="space-y-1">';
+                stalls.forEach(s => {
+                    html += '<button onclick="app.showStallProducts(\'' + s.id + '\'); app.hideSearchDropdown()" class="w-full flex items-center gap-2 bg-gray-50 hover:bg-brand-50 rounded-lg p-2 text-left transition"><div class="w-10 h-10 rounded-lg bg-brand-100 flex items-center justify-center text-xl flex-shrink-0">🧑‍🌾</div><div class="flex-1 min-w-0"><div class="text-xs font-semibold truncate">' + s.name + '</div><div class="text-[10px] text-gray-500">Прилавок ' + s.number + ' • ' + s.owner + '</div></div></button>';
+                });
+                html += '</div></div>';
+            }
+            
             if (subcats.length > 0) {
                 html += '<div class="px-3 py-2 border-b border-gray-100"><div class="text-[10px] text-gray-500 uppercase font-bold mb-1.5">Категории</div><div class="flex flex-wrap gap-1.5">';
                 subcats.forEach(sc => {
@@ -548,6 +595,7 @@ const app = {
                 });
                 html += '</div></div>';
             }
+            
             if (results.length > 0) {
                 html += '<div class="p-2"><div class="text-[10px] text-gray-500 uppercase font-bold px-1 mb-1">Товары (' + results.length + ')</div>';
                 html += results.map(p => {
@@ -567,6 +615,7 @@ const app = {
                 }).join('');
                 html += '</div>';
             }
+            
             dd.innerHTML = html;
         }
     },
@@ -611,7 +660,6 @@ const app = {
         DB.save(DB_KEYS.CURRENT_MARKET, id);
         this.updateHeaderMarket();
         this.renderCategorySidebar();
-        this.renderSubcategoryChips();
         this.renderProductsByCategory();
         this.renderStalls();
         if (this.ymap) this.ymap.setCenter(m.coords, 14, { duration: 300 });
@@ -737,6 +785,7 @@ const app = {
         const b2 = document.getElementById('cart-badge-mobile');
         if (b2) { b2.textContent = count; if (count > 0) b2.classList.remove('hidden'); else b2.classList.add('hidden'); }
     },
+    
     renderCart() {
         const c = document.getElementById('cart-items');
         const empty = document.getElementById('cart-empty');
@@ -744,8 +793,8 @@ const app = {
         const pay = document.getElementById('cart-pay-btn');
         const chef = document.getElementById('ai-chef-block');
         c.innerHTML = '';
-        if (DB.cart.length === 0) { empty.classList.remove('hidden'); sum.classList.add('hidden'); pay.classList.add('hidden'); chef.classList.add('hidden'); return; }
-        empty.classList.add('hidden'); sum.classList.remove('hidden'); pay.classList.remove('hidden');
+        if (DB.cart.length === 0) { empty.classList.remove('hidden'); if(sum) sum.classList.add('hidden'); if(pay) pay.classList.add('hidden'); if(chef) chef.classList.add('hidden'); return; }
+        empty.classList.add('hidden'); if(sum) sum.classList.remove('hidden'); if(pay) pay.classList.remove('hidden');
         let sub = 0, weightedSub = 0, totalWeight = 0;
         DB.cart.forEach(item => {
             const p = DB.getProduct(item.productId);
@@ -767,29 +816,17 @@ const app = {
         const reserve = Math.round(weightedSub * DB.settings.reservePercent / 100);
         const delivery = Delivery.calculateDeliveryCost(5, totalWeight, sub);
         const total = sub + reserve + DB.settings.assemblyFee + delivery.cost;
-        document.getElementById('cart-subtotal').textContent = Math.round(sub) + ' ₽';
-        document.getElementById('cart-reserve').textContent = reserve > 0 ? reserve + ' ₽ (только весовые)' : '0 ₽';
-        document.getElementById('cart-delivery').textContent = Delivery.formatDeliveryCost(delivery.cost);
-        document.getElementById('cart-total').textContent = Math.round(total) + ' ₽';
+        const subtotalEl = document.getElementById('cart-subtotal');
+        const reserveEl = document.getElementById('cart-reserve');
+        const deliveryEl = document.getElementById('cart-delivery');
+        const totalEl = document.getElementById('cart-total');
+        if (subtotalEl) subtotalEl.textContent = Math.round(sub) + ' ₽';
+        if (reserveEl) reserveEl.textContent = reserve > 0 ? reserve + ' ₽ (только весовые)' : '0 ₽';
+        if (deliveryEl) deliveryEl.textContent = Delivery.formatDeliveryCost(delivery.cost);
+        if (totalEl) totalEl.textContent = Math.round(total) + ' ₽';
         this.renderAIChef(DB.cart);
         this.renderDeliverySlotSelector();
-        const slotSelected = document.querySelector('input[name="delivery-slot"]:checked');
-        if (pay) {
-            if (!slotSelected) {
-                pay.classList.add('hidden');
-                const slotContainer = document.getElementById('delivery-slot-selector');
-                if (slotContainer && !slotContainer.querySelector('.slot-warning')) {
-                    const warn = document.createElement('div');
-                    warn.className = 'slot-warning mt-2 bg-amber-50 border border-amber-200 rounded-lg p-2 text-xs text-amber-800';
-                    warn.textContent = '⚠️ Выберите время доставки для оформления заказа';
-                    slotContainer.appendChild(warn);
-                }
-            } else {
-                pay.classList.remove('hidden');
-                const warn = document.querySelector('.slot-warning');
-                if (warn) warn.remove();
-            }
-        }
+        setTimeout(() => this.updatePayButtonVisibility(), 100);
     },
 
     renderDeliverySlotSelector() {
@@ -801,12 +838,32 @@ const app = {
         '</div>';
     },
 
+    updatePayButtonVisibility() {
+        const pay = document.getElementById('cart-pay-btn');
+        if (!pay) return;
+        const slotSelected = document.querySelector('input[name="delivery-slot"]:checked');
+        const warn = document.querySelector('.slot-warning');
+        if (slotSelected) {
+            pay.classList.remove('hidden');
+            if (warn) warn.remove();
+        } else {
+            pay.classList.add('hidden');
+            const slotContainer = document.getElementById('delivery-slot-selector');
+            if (slotContainer && !slotContainer.querySelector('.slot-warning')) {
+                const warnDiv = document.createElement('div');
+                warnDiv.className = 'slot-warning mt-2 bg-amber-50 border border-amber-200 rounded-lg p-2 text-xs text-amber-800';
+                warnDiv.textContent = '⚠️ Выберите время доставки для оформления заказа';
+                slotContainer.appendChild(warnDiv);
+            }
+        }
+    },
+
     async renderAIChef(cart) {
         const block = document.getElementById('ai-chef-block');
         const rd = document.getElementById('ai-chef-recipes');
         rd.innerHTML = '';
-        if (cart.length < 2) { block.classList.add('hidden'); return; }
-        block.classList.remove('hidden');
+        if (cart.length < 2) { if(block) block.classList.add('hidden'); return; }
+        if(block) block.classList.remove('hidden');
         rd.innerHTML = '<div class="text-xs text-purple-700 animate-pulse">🤖 ИИ-шеф думает...</div>';
         const items = cart.map(i => { const p = DB.getProduct(i.productId); return p ? p.name + ' (' + formatWeight(i.weight, p.unitType, p.unitLabel) + ')' : ''; }).filter(Boolean);
         try {
@@ -1596,7 +1653,7 @@ const app = {
         } else if (reg.step === 3) {
             stepContent = '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (3/4): Режим работы</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2"><div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Открытие</label><input id="reg-v-open" type="time" value="' + (reg.open || '08:00') + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">Закрытие</label><input id="reg-v-close" type="time" value="' + (reg.close || '20:00') + '" class="field-input"></div></div><div><label class="text-[11px] text-gray-600 font-semibold">Рабочие дни</label><div class="flex flex-wrap gap-1 mt-1" id="reg-v-days"></div></div><button onclick="app.nextRegStep()" class="btn-primary w-full py-2.5 text-sm">Далее →</button></div></div>';
         } else if (reg.step === 4) {
-            stepContent = '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (4/4): Доступ</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2"><div><label class="text-[11px] text-gray-600 font-semibold">Логин для входа</label><input id="reg-v-login" value="' + (reg.login || '') + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">PIN-код (4 цифры)</label><input id="reg-v-pin" type="password" maxlength="4" value="' + (reg.pin || '') + '" class="field-input"></div><div class="bg-green-50 rounded-xl p-3 text-xs text-green-800">✅ После регистрации вы сможете загружать товары. Все товары проходят проверку Compliance.</div><button onclick="app.finishVendorRegistration()" class="btn-primary w-full py-2.5 text-sm">Зарегистрировать лавку</button></div></div>';
+            stepContent = '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (4/4): Доступ</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2"><div><label class="text-[11px] text-gray-600 font-semibold">Логин для входа</label><input id="reg-v-login" value="' + (reg.login || '') + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">PIN-код (4 цифры)</label><input id="reg-v-pin" type="password" maxlength="4" value="' + (reg.pin || '') + '" class="field-input"></div><div class="bg-green-50 rounded-xl p-3 text-xs text-green-800">✅ После регистрации вы сможете загружать товары.</div><button onclick="app.finishVendorRegistration()" class="btn-primary w-full py-2.5 text-sm">Зарегистрировать лавку</button></div></div>';
         }
         content.innerHTML = stepContent;
         modal.classList.remove('hidden'); modal.classList.add('flex');
@@ -1670,7 +1727,7 @@ const app = {
         this.closeProductModal();
         this.pendingRegistration = null;
         this.showMainApp();
-        this.showToast('✅ Лавка зарегистрирована! Теперь вы можете добавлять товары.');
+        this.showToast('✅ Лавка зарегистрирована!');
     },
 
     renderChat() {
