@@ -1,10 +1,11 @@
 // ============================================================
 // БИЗНЕС-ЛОГИКА "БазарЛавка" v5
 // Compliance + Delivery + SMS-авторизация + Курьер + Сплит
+// Покупатель отдельно, партнёры отдельно
 // ============================================================
 
 const AI_ENDPOINT = '/api/ai';
-const SMS_CODE = '1234'; // демо-код для SMS (в проде — реальный SMS-шлюз)
+const SMS_CODE = '1234';
 
 const PACKAGING_OPTIONS = [
     { value: 'pcs-1-шт', unitType: 'pcs', unitLabel: 'шт', step: 1, label: 'Поштучно (1 шт)' },
@@ -75,9 +76,6 @@ async function compressImages(files) {
     return results;
 }
 
-// ============================================================
-// ГЛАВНЫЙ ОБЪЕКТ APP
-// ============================================================
 const app = {
     ymap: null,
     marketPlacemarks: [],
@@ -88,7 +86,6 @@ const app = {
     initialized: false,
     smsCode: null,
     pendingRegistration: null,
-    deliveryCalculation: null,
 
     init() {
         this.initLoginListeners();
@@ -98,8 +95,41 @@ const app = {
     // ===== АВТОРИЗАЦИЯ =====
     checkAuth() {
         const user = DB.getCurrentUser();
-        if (user) this.showMainApp();
-        else this.showLoginScreen();
+        if (user && user.role !== 'customer') {
+            this.showMainApp();
+        } else {
+            this.showBuyerHome();
+        }
+    },
+
+    // Покупатель всегда видит витрину (главная страница)
+    showBuyerHome() {
+        const loginScreen = document.getElementById('screen-login');
+        const mainApp = document.getElementById('main-app');
+        if (loginScreen) loginScreen.classList.add('hidden');
+        if (mainApp) mainApp.classList.remove('hidden');
+        this.showScreen('screen-buyer');
+        if (!this.initialized) {
+            this.initialized = true;
+            this.chatHistory = [{ role: 'assistant', text: 'Привет! 👋 Я ИИ-помощник. Пришлите фото ценника, прайс из 1С или напишите, что у вас есть.' }];
+            this.initMap();
+            this.renderCategories();
+            this.renderProducts();
+            this.renderStalls();
+            this.renderVendorStallSelector();
+            this.renderVendorProducts();
+            this.renderChat();
+            this.renderPickerOrders();
+            this.renderCourierDashboard();
+            this.renderAdmin();
+            this.updateCartBadge();
+            this.updateHeaderMarket();
+            this.updateAuthButton();
+            const desktopBtn = document.getElementById('header-market-btn');
+            if (desktopBtn) desktopBtn.onclick = () => this.openMarketPicker();
+            const mobileBtn = document.getElementById('header-market-btn-mobile');
+            if (mobileBtn) mobileBtn.onclick = () => this.openMarketPicker();
+        }
     },
 
     showLoginScreen(role) {
@@ -126,196 +156,36 @@ const app = {
         }
     },
 
-   doLogin() {
-    const phone = document.getElementById('login-phone').value.trim();
-    const role = document.getElementById('login-role').value;
-    if (!phone) { this.showToast('⚠️ Введите телефон'); return; }
+    doLogin() {
+        const phone = document.getElementById('login-phone').value.trim();
+        const role = document.getElementById('login-role').value;
+        if (!phone) { this.showToast('⚠️ Введите телефон'); return; }
 
-    if (role === 'vendor') {
-        const login = document.getElementById('login-vendor-login').value.trim();
-        const pin = document.getElementById('login-vendor-pin').value.trim();
-        const stall = DB.stalls.find(s => s.login === login && s.pin === pin);
-        if (!stall) { this.showToast('⚠️ Неверный логин или PIN'); return; }
-        
-        DB.currentVendorStallId = stall.id;
-        DB.save(DB_KEYS.CURRENT_VENDOR, stall.id);
-        
-        let user = DB.findUserByPhone(phone);
-        if (!user) {
-            user = DB.addUser({ phone, name: stall.owner, role: 'vendor', stallId: stall.id });
+        if (role === 'vendor') {
+            const login = document.getElementById('login-vendor-login').value.trim();
+            const pin = document.getElementById('login-vendor-pin').value.trim();
+            const stall = DB.stalls.find(s => s.login === login && s.pin === pin);
+            if (!stall) { this.showToast('⚠️ Неверный логин или PIN'); return; }
+            DB.currentVendorStallId = stall.id;
+            DB.save(DB_KEYS.CURRENT_VENDOR, stall.id);
+            let user = DB.findUserByPhone(phone);
+            if (!user) user = DB.addUser({ phone, name: stall.owner, role: 'vendor', stallId: stall.id });
+            else { user.role = 'vendor'; user.stallId = stall.id; user.name = stall.owner; DB.save(DB_KEYS.USERS, DB.users); }
+            DB.currentUser = user;
+            DB.save(DB_KEYS.CURRENT_USER, user);
         } else {
-            user.role = 'vendor';
-            user.stallId = stall.id;
-            user.name = stall.owner;
-            DB.save(DB_KEYS.USERS, DB.users);
+            DB.login(phone, role);
         }
-        DB.currentUser = user;
-        DB.save(DB_KEYS.CURRENT_USER, user);
-    } else {
-        DB.login(phone, role);
-    }
-    
-    this.showMainApp();
-    this.showToast('✅ Добро пожаловать, ' + DB.getCurrentUser().name + '!');
-},
+        this.showMainApp();
+        this.showToast('✅ Добро пожаловать, ' + DB.getCurrentUser().name + '!');
+    },
 
     doLogout() {
         DB.logout();
-        this.showLoginScreen();
+        this.showBuyerHome();
         this.showToast('👋 Вы вышли из системы');
     },
 
-    // SMS-авторизация (демо)
-    requestSmsCode() {
-        const phone = document.getElementById('reg-phone').value.trim();
-        if (!phone) { this.showToast('⚠️ Введите телефон'); return; }
-        this.smsCode = SMS_CODE;
-        this.showToast('📱 SMS-код: ' + this.smsCode + ' (демо)');
-        const codeField = document.getElementById('reg-sms-code');
-        if (codeField) codeField.classList.remove('hidden');
-    },
-
-    verifySmsCode() {
-        const code = document.getElementById('reg-code-input').value.trim();
-        if (code !== this.smsCode) { this.showToast('❌ Неверный код'); return; }
-        this.showToast('✅ Код подтверждён');
-        const regForm = document.getElementById('reg-form');
-        if (regForm) regForm.classList.remove('hidden');
-    },
-
-    // Регистрация лавки (пошаговая)
-    startVendorRegistration() {
-        this.pendingRegistration = { step: 1 };
-        this.showRegistrationModal();
-    },
-
-    showRegistrationModal() {
-        const modal = document.getElementById('product-modal');
-        const content = document.getElementById('product-modal-content');
-        const reg = this.pendingRegistration;
-        if (!reg) return;
-
-        let stepContent = '';
-        if (reg.step === 1) {
-            stepContent =
-                '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (1/4): Контакты</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
-                '<div class="space-y-2">' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Телефон</label><input id="reg-v-phone" value="' + (reg.phone || '') + '" class="field-input"></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Имя владельца</label><input id="reg-v-owner" value="' + (reg.owner || '') + '" class="field-input"></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Название лавки</label><input id="reg-v-name" value="' + (reg.name || '') + '" class="field-input"></div>' +
-                    '<button onclick="app.nextRegStep()" class="btn-primary w-full py-2.5 text-sm">Далее →</button>' +
-                '</div></div>';
-        } else if (reg.step === 2) {
-            stepContent =
-                '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (2/4): Юр. данные</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
-                '<div class="space-y-2">' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Юр. форма</label><select id="reg-v-legalform" class="field-select"><option value="ИП">ИП</option><option value="ООО">ООО</option><option value="КФХ">КФХ</option><option value="Самозанятый">Самозанятый</option></select></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Юр. название</label><input id="reg-v-legalname" value="' + (reg.legalName || '') + '" class="field-input" placeholder="ИП Иванов И.И."></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">ИНН</label><input id="reg-v-inn" value="' + (reg.inn || '') + '" class="field-input" placeholder="10 или 12 цифр"></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Система налогообложения</label><select id="reg-v-tax" class="field-select"><option value="УСН 6%">УСН 6%</option><option value="УСН 15%">УСН 15%</option><option value="ОСН">ОСН</option><option value="ЕСХН">ЕСХН</option><option value="НПД (самозанятый)">НПД (самозанятый)</option></select></div>' +
-                    '<button onclick="app.nextRegStep()" class="btn-primary w-full py-2.5 text-sm">Далее →</button>' +
-                '</div></div>';
-        } else if (reg.step === 3) {
-            stepContent =
-                '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (3/4): Режим работы</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
-                '<div class="space-y-2">' +
-                    '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Открытие</label><input id="reg-v-open" type="time" value="' + (reg.open || '08:00') + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">Закрытие</label><input id="reg-v-close" type="time" value="' + (reg.close || '20:00') + '" class="field-input"></div></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Рабочие дни</label><div class="flex flex-wrap gap-1 mt-1" id="reg-v-days"></div></div>' +
-                    '<button onclick="app.nextRegStep()" class="btn-primary w-full py-2.5 text-sm">Далее →</button>' +
-                '</div></div>';
-        } else if (reg.step === 4) {
-            stepContent =
-                '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (4/4): Доступ</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
-                '<div class="space-y-2">' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Логин для входа</label><input id="reg-v-login" value="' + (reg.login || '') + '" class="field-input"></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">PIN-код (4 цифры)</label><input id="reg-v-pin" type="password" maxlength="4" value="' + (reg.pin || '') + '" class="field-input"></div>' +
-                    '<div class="bg-green-50 rounded-xl p-3 text-xs text-green-800">✅ После регистрации вы сможете загружать товары. Все товары проходят проверку Compliance (запрещённые товары и обязательные документы).</div>' +
-                    '<button onclick="app.finishVendorRegistration()" class="btn-primary w-full py-2.5 text-sm">Зарегистрировать лавку</button>' +
-                '</div></div>';
-        }
-        content.innerHTML = stepContent;
-        modal.classList.remove('hidden'); modal.classList.add('flex');
-
-        // Дни недели
-        if (reg.step === 3) {
-            const daysContainer = document.getElementById('reg-v-days');
-            if (daysContainer) {
-                const dayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-                const selectedDays = reg.days || [1,2,3,4,5,6];
-                daysContainer.innerHTML = dayNames.map((d, i) =>
-                    '<label class="flex items-center gap-1 bg-gray-100 rounded-lg px-2 py-1 cursor-pointer"><input type="checkbox" value="' + i + '" ' + (selectedDays.includes(i) ? 'checked' : '') + ' class="reg-day-cb"><span class="text-xs">' + d + '</span></label>'
-                ).join('');
-            }
-        }
-    },
-
-    nextRegStep() {
-        const reg = this.pendingRegistration;
-        if (reg.step === 1) {
-            reg.phone = document.getElementById('reg-v-phone').value.trim();
-            reg.owner = document.getElementById('reg-v-owner').value.trim();
-            reg.name = document.getElementById('reg-v-name').value.trim();
-            if (!reg.phone || !reg.owner || !reg.name) { this.showToast('⚠️ Заполните все поля'); return; }
-        } else if (reg.step === 2) {
-            reg.legalForm = document.getElementById('reg-v-legalform').value;
-            reg.legalName = document.getElementById('reg-v-legalname').value.trim();
-            reg.inn = document.getElementById('reg-v-inn').value.trim();
-            reg.taxSystem = document.getElementById('reg-v-tax').value;
-            if (!reg.legalName || !reg.inn) { this.showToast('⚠️ Заполните юр. данные'); return; }
-        } else if (reg.step === 3) {
-            reg.open = document.getElementById('reg-v-open').value;
-            reg.close = document.getElementById('reg-v-close').value;
-            const cbs = document.querySelectorAll('.reg-day-cb:checked');
-            reg.days = Array.from(cbs).map(cb => parseInt(cb.value));
-            if (reg.days.length === 0) { this.showToast('⚠️ Выберите рабочие дни'); return; }
-        }
-        reg.step++;
-        this.showRegistrationModal();
-    },
-
-    finishVendorRegistration() {
-        const reg = this.pendingRegistration;
-        reg.login = document.getElementById('reg-v-login').value.trim();
-        reg.pin = document.getElementById('reg-v-pin').value.trim();
-        if (!reg.login || reg.pin.length !== 4) { this.showToast('⚠️ Логин и 4-значный PIN обязательны'); return; }
-
-        // Проверка уникальности логина
-        if (DB.stalls.find(s => s.login === reg.login)) { this.showToast('⚠️ Логин уже занят'); return; }
-
-        const market = DB.getCurrentMarket();
-        const stallNumber = '№' + (DB.stalls.length + 1);
-        const newStall = {
-            id: 'stall-' + Date.now(),
-            marketId: market ? market.id : 'south',
-            number: stallNumber,
-            name: reg.name,
-            owner: reg.owner,
-            rating: 5.0,
-            photo: null,
-            description: 'Новая лавка на рынке',
-            specialization: 'mixed',
-            legalName: reg.legalForm + ' ' + reg.legalName,
-            inn: reg.inn,
-            tradePlace: stallNumber,
-            login: reg.login,
-            pin: reg.pin,
-            workHours: { open: reg.open, close: reg.close, days: reg.days },
-            closedToday: false,
-            taxSystem: reg.taxSystem,
-            registered: true
-        };
-        DB.stalls.push(newStall);
-        DB.save(DB_KEYS.STALLS, DB.stalls);
-        DB.currentVendorStallId = newStall.id;
-        DB.save(DB_KEYS.CURRENT_VENDOR, newStall.id);
-        DB.login(reg.phone, 'vendor');
-        this.closeProductModal();
-        this.pendingRegistration = null;
-        this.showMainApp();
-        this.showToast('✅ Лавка зарегистрирована! Теперь вы можете добавлять товары.');
-    },
-
-    // ===== ПОКАЗ ОСНОВНОГО ПРИЛОЖЕНИЯ =====
     showMainApp() {
         const loginScreen = document.getElementById('screen-login');
         const mainApp = document.getElementById('main-app');
@@ -362,13 +232,54 @@ const app = {
             this.renderAdmin();
             this.updateCartBadge();
             this.updateHeaderMarket();
-
+            this.updateAuthButton();
             const desktopBtn = document.getElementById('header-market-btn');
             if (desktopBtn) desktopBtn.onclick = () => this.openMarketPicker();
             const mobileBtn = document.getElementById('header-market-btn-mobile');
             if (mobileBtn) mobileBtn.onclick = () => this.openMarketPicker();
         }
         this.showScreen(firstScreen);
+    },
+
+    // ===== АВТОРИЗАЦИЯ ПОКУПАТЕЛЯ (как у Пятёрочки) =====
+    openCustomerAuth() {
+        const user = DB.getCurrentUser();
+        if (user && user.role === 'customer') {
+            if (confirm('Вы вошли как ' + user.name + ' (' + user.phone + ')\n\nВыйти из аккаунта?')) {
+                DB.logout();
+                this.updateAuthButton();
+                this.showToast('👋 Вы вышли');
+            }
+            return;
+        }
+        const modal = document.getElementById('customer-auth-modal');
+        if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    },
+    closeCustomerAuth() {
+        const modal = document.getElementById('customer-auth-modal');
+        if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    },
+    sendCustomerSms() {
+        const phone = document.getElementById('cust-auth-phone').value.trim();
+        if (phone.length < 10) { this.showToast('⚠️ Введите корректный телефон'); return; }
+        this.smsCode = SMS_CODE;
+        const smsBlock = document.getElementById('cust-sms-block');
+        if (smsBlock) smsBlock.classList.remove('hidden');
+        this.showToast('📱 SMS-код: ' + this.smsCode + ' (демо)');
+    },
+    verifyCustomerSms() {
+        const code = document.getElementById('cust-auth-code').value.trim();
+        if (code !== this.smsCode) { this.showToast('❌ Неверный код'); return; }
+        const phone = document.getElementById('cust-auth-phone').value.trim();
+        DB.login(phone, 'customer');
+        this.closeCustomerAuth();
+        this.updateAuthButton();
+        this.showToast('✅ Добро пожаловать!');
+    },
+    updateAuthButton() {
+        const user = DB.getCurrentUser();
+        const btnText = document.getElementById('auth-btn-text');
+        if (btnText) btnText.textContent = (user && user.role === 'customer') ? (user.name || user.phone) : 'Войти';
     },
 
     // ===== КАРТА =====
@@ -493,10 +404,8 @@ const app = {
         const saleBadge = p.isOnSale && p.salePrice ? '<div class="absolute top-2 left-2 bg-red-500 text-white text-[10px] font-bold px-2 py-1 rounded-full">АКЦИЯ</div>' : '';
         const complianceBadges = Compliance.getProductBadges(p);
         const badgesHTML = complianceBadges.length ? '<div class="flex flex-wrap gap-1 mt-1">' + complianceBadges.map(b => '<span class="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full">' + b.icon + ' ' + b.label + '</span>').join('') + '</div>' : '';
-
         const displayPrice = p.isOnSale && p.salePrice ? p.salePrice : p.pricePerUnit;
         const displayPriceInfo = p.unitType === 'kg' ? { main: Math.round(displayPrice * p.step) + ' ₽', sub: displayPrice + ' ₽/кг' } : { main: displayPrice + ' ₽', sub: displayPrice + ' ₽/' + p.unitLabel };
-
         const div = document.createElement('div');
         div.className = 'product-card';
         div.innerHTML =
@@ -577,8 +486,37 @@ const app = {
         const stallView = document.getElementById('buyer-stalls-view');
         const tabCat = document.getElementById('tab-categories');
         const tabStall = document.getElementById('tab-stalls');
-        if (tab === 'categories') { catView.classList.remove('hidden'); stallView.classList.add('hidden'); tabCat.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg bg-brand-500 text-white'; tabStall.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500'; }
-        else { catView.classList.add('hidden'); stallView.classList.remove('hidden'); tabStall.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg bg-brand-500 text-white'; tabCat.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500'; this.renderStalls(); }
+        const tabSale = document.getElementById('tab-sale');
+        if (tab === 'categories') {
+            catView.classList.remove('hidden'); stallView.classList.add('hidden');
+            tabCat.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg bg-brand-500 text-white';
+            tabStall.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500';
+            tabSale.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500';
+            this.renderProducts();
+        } else if (tab === 'stalls') {
+            catView.classList.add('hidden'); stallView.classList.remove('hidden');
+            tabStall.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg bg-brand-500 text-white';
+            tabCat.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500';
+            tabSale.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500';
+            this.renderStalls();
+        } else if (tab === 'sale') {
+            catView.classList.remove('hidden'); stallView.classList.add('hidden');
+            tabSale.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg bg-red-500 text-white';
+            tabCat.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500';
+            tabStall.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500';
+            this.renderSaleProducts();
+        }
+    },
+
+    renderSaleProducts() {
+        const c = document.getElementById('products-grid');
+        if (!c) return;
+        c.innerHTML = '';
+        const h3 = document.querySelector('#buyer-categories-view > div:last-child > h3');
+        if (h3) h3.textContent = '🔥 Акции';
+        const products = DB.getAvailableProducts(DB.currentMarketId).filter(p => p.isOnSale && p.salePrice);
+        if (products.length === 0) { c.innerHTML = '<p class="col-span-2 md:col-span-3 lg:col-span-4 xl:col-span-5 text-center text-gray-400 py-8 text-sm">Сейчас нет акций</p>'; return; }
+        products.forEach(p => c.appendChild(this.createProductCard(p)));
     },
 
     handleSearch(q) {
@@ -650,21 +588,16 @@ const app = {
         const modal = document.getElementById('product-modal');
         const content = document.getElementById('product-modal-content');
         const isMeat = p.categoryId === 'cat-4';
-
         const images = p.images && p.images.length ? p.images : [];
         const mainImg = images.length ? images[0] : null;
         let galleryHTML = '<div class="h-56 bg-gray-100 rounded-2xl flex items-center justify-center text-6xl mb-2 overflow-hidden relative">' +
             (mainImg ? '<img id="gallery-main" src="' + mainImg + '" class="w-full h-full object-cover">' : '<span id="gallery-main-emoji">' + p.emoji + '</span>') +
             (images.length > 1 ? '<div class="absolute bottom-2 left-2 right-2 flex gap-1 justify-center">' + images.map((img, idx) => '<img src="' + img + '" class="w-12 h-12 rounded-lg object-cover cursor-pointer border-2 ' + (idx === 0 ? 'border-brand-500' : 'border-white') + '" onclick="app.switchGalleryImage(' + idx + ')">').join('') + '</div>' : '') +
         '</div>';
-
         const nutritionHTML = p.nutrition ? '<div class="mt-3 bg-gray-50 rounded-xl p-3"><div class="text-xs font-bold text-gray-700 mb-2">Пищевая ценность на 100 г</div><div class="grid grid-cols-4 gap-2 text-center"><div><div class="text-sm font-extrabold">' + p.nutrition.protein + ' г</div><div class="text-[10px] text-gray-500">Белки</div></div><div><div class="text-sm font-extrabold">' + p.nutrition.fat + ' г</div><div class="text-[10px] text-gray-500">Жиры</div></div><div><div class="text-sm font-extrabold">' + p.nutrition.carbs + ' г</div><div class="text-[10px] text-gray-500">Углеводы</div></div><div><div class="text-sm font-extrabold">' + p.nutrition.calories + '</div><div class="text-[10px] text-gray-500">Ккал</div></div></div></div>' : '';
-
         const ingredientsHTML = p.ingredients ? '<details class="mt-2 bg-gray-50 rounded-xl p-3"><summary class="text-xs font-bold text-gray-700 cursor-pointer">Состав</summary><div class="text-xs text-gray-600 mt-2">' + p.ingredients + '</div></details>' : '';
-
         const complianceBadges = Compliance.getProductBadges(p);
         const badgesHTML = complianceBadges.length ? '<div class="mt-2 flex flex-wrap gap-1">' + complianceBadges.map(b => '<span class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-full">' + b.icon + ' ' + b.label + (b.link ? ' <a href="' + b.link + '" target="_blank" class="underline">↗</a>' : '') + '</span>').join('') + '</div>' : '';
-
         const manufacturer = stall ? (stall.legalName || stall.name) : '';
         const detailsHTML = '<div class="mt-3 bg-gray-50 rounded-xl p-3"><div class="text-xs font-bold text-gray-700 mb-2">Характеристики</div><div class="space-y-1.5 text-xs">' +
             '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Фасовка</span><span>' + formatStepLabel(p) + '</span></div>' +
@@ -673,11 +606,8 @@ const app = {
             (manufacturer ? '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Изготовитель</span><span class="text-right">' + manufacturer + '</span></div>' : '') +
             (p.country ? '<div class="flex justify-between"><span class="text-gray-500">Страна</span><span>' + p.country + '</span></div>' : '') +
         '</div></div>';
-
         const cuttingOptions = isMeat ? '<div class="mt-3"><label class="text-xs font-bold text-gray-700">Разделка:</label><div class="grid grid-cols-3 gap-2 mt-1.5"><label class="border rounded-lg p-2 text-center cursor-pointer"><input type="radio" name="cutting" value="whole" checked class="hidden"><div class="text-[11px]">Целым куском</div></label><label class="border rounded-lg p-2 text-center cursor-pointer"><input type="radio" name="cutting" value="steak" class="hidden"><div class="text-[11px]">На стейки</div></label><label class="border rounded-lg p-2 text-center cursor-pointer"><input type="radio" name="cutting" value="mince" class="hidden"><div class="text-[11px]">На фарш</div></label></div></div>' : '';
-
         const saleHTML = p.isOnSale && p.salePrice ? '<div class="flex items-baseline gap-2 mb-2"><span class="text-2xl font-extrabold text-red-600">' + Math.round(p.salePrice * (p.unitType === 'kg' ? p.step : 1)) + ' ₽</span><span class="text-sm text-gray-400 line-through">' + priceInfo.main + '</span><span class="text-xs text-red-600 font-bold bg-red-100 px-2 py-0.5 rounded-full">АКЦИЯ</span></div>' : '<div class="flex items-baseline gap-2 mb-2"><span class="text-2xl font-extrabold text-brand-700">' + priceInfo.main + '</span><span class="text-xs text-gray-500">' + priceInfo.sub + '</span></div>';
-
         content.innerHTML =
             '<div class="p-4"><div class="flex justify-between items-start mb-2"><div><h3 class="font-extrabold text-lg">' + p.name + '</h3><p class="text-xs text-gray-500">' + (stall ? stall.name : '') + '</p></div><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
             galleryHTML + saleHTML +
@@ -769,7 +699,7 @@ const app = {
             c.appendChild(div);
         });
         const reserve = Math.round(weightedSub * DB.settings.reservePercent / 100);
-        const delivery = Delivery.calculateDeliveryCost(5, totalWeight, sub); // 5 км — дефолт, пересчитается при выборе адреса
+        const delivery = Delivery.calculateDeliveryCost(5, totalWeight, sub);
         const total = sub + reserve + DB.settings.assemblyFee + delivery.cost;
         document.getElementById('cart-subtotal').textContent = Math.round(sub) + ' ₽';
         document.getElementById('cart-reserve').textContent = reserve > 0 ? reserve + ' ₽ (только весовые)' : '0 ₽';
@@ -836,7 +766,6 @@ const app = {
         const slotId = slotRadio ? slotRadio.value : 'express';
         const validation = Delivery.validateOrder(DB.cart, slotId, DB.currentMarketId);
         if (!validation.valid) { this.showToast('⚠️ ' + validation.reason); return; }
-
         let sub = 0, weightedSub = 0, totalWeight = 0;
         const items = DB.cart.map(item => {
             const p = DB.getProduct(item.productId);
@@ -860,7 +789,6 @@ const app = {
         items.forEach(item => DB.decrementStock(item.productId, item.weight));
         DB.clearCart(); this.updateCartBadge(); this.showOrderStatus(order); this.showToast('✅ Заказ оплачен!');
     },
-
     showOrderStatus(order) {
         this.showScreen('screen-order-status');
         const c = document.getElementById('order-status-content');
@@ -950,8 +878,6 @@ const app = {
         this.showToast('✅ Статус обновлён');
         this.renderPickerOrders();
     },
-
-    // СПЛИТ-ПЛАТЁЖ
     performSplitPayment(orderId) {
         const order = DB.orders.find(o => o.id === orderId);
         if (!order || !order.actualTotal) return;
@@ -983,7 +909,6 @@ const app = {
         const availableOrders = DB.orders.filter(o => o.status === 'weighed' && !o.courierId);
         const myOrders = DB.orders.filter(o => o.courierId === user.id && o.status !== 'delivered');
         const batchable = Delivery.findBatchableOrders(availableOrders, district);
-
         c.innerHTML =
             '<div class="space-y-4">' +
                 '<div class="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">' +
@@ -1000,7 +925,6 @@ const app = {
                 '</div>' +
             '</div>';
     },
-
     toggleCourierDuty(onDuty) {
         const user = DB.getCurrentUser();
         if (!user) return;
@@ -1010,7 +934,6 @@ const app = {
         this.showToast(onDuty ? '✅ Вы на линии' : '⏸ Вы офлайн');
         this.renderCourierDashboard();
     },
-
     startCourierDelivery(orderId) {
         const order = DB.orders.find(o => o.id === orderId);
         if (!order) return;
@@ -1022,32 +945,29 @@ const app = {
     },
 
     // ===== ЛАВКА =====
-   renderVendorStallSelector() {
-    const wrap = document.getElementById('vendor-stall-selector-wrap');
-    if (!wrap) return;
-    wrap.innerHTML = '';
-    
-    if (DB.isVendor() && !DB.isAdmin()) {
-        const stall = DB.getStall(DB.currentVendorStallId);
-        if (stall) {
-            wrap.innerHTML = '<div class="bg-brand-50 border border-brand-200 rounded-lg px-3 py-2 text-xs font-bold text-brand-900">🔒 ' + stall.name + ' (ваша лавка)</div>';
+    renderVendorStallSelector() {
+        const wrap = document.getElementById('vendor-stall-selector-wrap');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        if (DB.isVendor() && !DB.isAdmin()) {
+            const stall = DB.getStall(DB.currentVendorStallId);
+            if (stall) {
+                wrap.innerHTML = '<div class="bg-brand-50 border border-brand-200 rounded-lg px-3 py-2 text-xs font-bold text-brand-900">🔒 ' + stall.name + ' (ваша лавка)</div>';
+            }
+            return;
         }
-        return;
-    }
-    
-    const s = document.createElement('select');
-    s.className = 'w-full text-xs bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5';
-    s.onchange = () => app.switchVendorStall(s.value);
-    DB.stalls.forEach(st => {
-        const opt = document.createElement('option');
-        opt.value = st.id;
-        opt.textContent = 'Прилавок ' + st.number + ' • ' + st.name;
-        if (st.id === DB.currentVendorStallId) opt.selected = true;
-        s.appendChild(opt);
-    });
-    wrap.appendChild(s);
-},
-},
+        const s = document.createElement('select');
+        s.className = 'w-full text-xs bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5';
+        s.onchange = () => app.switchVendorStall(s.value);
+        DB.stalls.forEach(st => {
+            const opt = document.createElement('option');
+            opt.value = st.id;
+            opt.textContent = 'Прилавок ' + st.number + ' • ' + st.name;
+            if (st.id === DB.currentVendorStallId) opt.selected = true;
+            s.appendChild(opt);
+        });
+        wrap.appendChild(s);
+    },
     switchVendorStall(id) { DB.currentVendorStallId = id; DB.save(DB_KEYS.CURRENT_VENDOR, id); this.renderVendorHeader(); this.renderVendorProducts(); },
 
     renderVendorHeader() {
@@ -1124,7 +1044,7 @@ const app = {
         div.innerHTML =
             '<div class="vendor-product-thumb">' + (mainImg ? '<img src="' + mainImg + '">' : p.emoji) + '</div>' +
             '<div class="vendor-product-info"><div class="vendor-product-name">' + p.name + (isDraft ? ' <span class="text-[10px] bg-amber-100 text-amber-700 px-1 rounded ml-1">draft</span>' : '') + saleBadge + '</div><div class="vendor-product-meta">' + (cat ? cat.name : '') + (subcat ? ' › ' + subcat.name : '') + ' • ' + formatStepLabel(p) + '</div><div class="vendor-product-price">' + (p.isOnSale && p.salePrice ? '<span class="text-red-600 line-through text-[10px]">' + priceInfo.main + '</span> ' + Math.round(p.salePrice * (p.unitType === 'kg' ? p.step : 1)) + ' ₽' : priceInfo.main) + ' <span class="text-[10px] text-gray-400 font-normal">' + priceInfo.sub + '</span></div>' + this.renderStockControls(p) + (!mainImg ? '<div class="text-[10px] text-orange-600 mt-0.5">⚠️ Нет фото</div>' : '') + '</div>' +
-            '<div class="vendor-product-actions"><button onclick="app.editProduct(\'' + p.id + '\')" class="edit-btn">✏️</button>' + (isDraft ? '<button onclick="app.publishProduct(\'' + p.id + '\')" class="bg-green-500 text-white text-[10px] font-bold px-2 py-1 rounded">Опубликовать</button>' : '') + '<div class="toggle-wrap"><label class="toggle-switch"><input type="checkbox" ' + (p.inStock ? 'checked' : '') + ' onchange="app.toggleProductStock(\'' + p.id + '\', this.checked)"><span class="slider"></span></label></div></div>';
+            '<div class="vendor-product-actions"><button onclick="app.editProduct(\'' + p.id + '\')" class="edit-btn">✏️</button>' + (isDraft ? '<button onclick="app.publishProduct(\'' + p.id + '\')" class="bg-green-500 text-white text-[10px] font-bold px-2 py-1 rounded">Опубликовать</button>' : '') + '<button onclick="app.toggleProductSale(\'' + p.id + '\')" class="edit-btn" title="Акция">🔥</button><div class="toggle-wrap"><label class="toggle-switch"><input type="checkbox" ' + (p.inStock ? 'checked' : '') + ' onchange="app.toggleProductStock(\'' + p.id + '\', this.checked)"><span class="slider"></span></label></div></div>';
         return div;
     },
 
@@ -1159,8 +1079,6 @@ const app = {
         const currentPackaging = PACKAGING_OPTIONS.find(o => o.unitType === p.unitType && o.unitLabel === p.unitLabel && o.step === p.step);
         const currentPackagingValue = currentPackaging ? currentPackaging.value : 'kg-0.5';
         const subcats = DB.getSubcategoriesByCategory(p.categoryId);
-        const templates = Compliance.getTemplatesForSubcategory(DB.currentVendorStallId, p.subcategoryId);
-
         content.innerHTML =
             '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Редактирование</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2">' +
                 '<div><label class="text-[11px] text-gray-600 font-semibold">Название</label><input id="edit-prod-name" value="' + p.name + '" class="field-input"></div>' +
@@ -1180,7 +1098,6 @@ const app = {
             '</div></div>';
         modal.classList.remove('hidden'); modal.classList.add('flex');
         this.renderEditingImages();
-
         const onsaleCb = document.getElementById('edit-prod-onsale');
         if (onsaleCb) onsaleCb.onchange = () => { const wrap = document.getElementById('edit-sale-price-wrap'); if (wrap) wrap.classList.toggle('hidden', !onsaleCb.checked); };
     },
@@ -1189,20 +1106,11 @@ const app = {
         const rules = Compliance.getDocsRules(p.subcategoryId);
         if (!rules) return '<div class="bg-amber-50 rounded-xl p-3 text-xs text-amber-700">⚠️ Не выбрана подкатегория</div>';
         let html = '<div class="bg-blue-50 rounded-xl p-3 border border-blue-100"><div class="text-[11px] text-blue-900 font-bold mb-2">Документы (ТР ТС 022/2011)</div><div class="space-y-2">';
-        if (rules.mercury !== 'hidden') {
-            html += '<div><label class="text-[10px] text-gray-600">ФГИС «Меркурий» ' + Compliance.getDocStatusText(rules.mercury) + '</label><input id="edit-prod-mercury" value="' + (p.mercuryDoc ? p.mercuryDoc.number : '') + '" class="field-input" placeholder="Номер ВСД"></div>';
-        }
-        if (rules.declaration !== 'hidden') {
-            html += '<div><label class="text-[10px] text-gray-600">Декларация Росаккредитации ' + Compliance.getDocStatusText(rules.declaration) + '</label><input id="edit-prod-declnum" value="' + (p.declarationDoc ? p.declarationDoc.number : '') + '" class="field-input" placeholder="ЕАЭС N RU..."><input id="edit-prod-decllink" value="' + (p.declarationDoc ? p.declarationDoc.link : '') + '" class="field-input mt-1" placeholder="https://pub.fsa.gov.ru/..."></div>';
-        }
-        if (rules.честныйзнак !== 'hidden') {
-            html += '<div><label class="text-[10px] text-gray-600">«Честный ЗНАК» ' + Compliance.getDocStatusText(rules.честныйзнак) + '</label><input id="edit-prod-cz" value="' + (p.chestnyZnakDoc ? p.chestnyZnakDoc.code : '') + '" class="field-input" placeholder="Код маркировки"></div>';
-        }
-        // Шаблоны
+        if (rules.mercury !== 'hidden') html += '<div><label class="text-[10px] text-gray-600">ФГИС «Меркурий» ' + Compliance.getDocStatusText(rules.mercury) + '</label><input id="edit-prod-mercury" value="' + (p.mercuryDoc ? p.mercuryDoc.number : '') + '" class="field-input" placeholder="Номер ВСД"></div>';
+        if (rules.declaration !== 'hidden') html += '<div><label class="text-[10px] text-gray-600">Декларация Росаккредитации ' + Compliance.getDocStatusText(rules.declaration) + '</label><input id="edit-prod-declnum" value="' + (p.declarationDoc ? p.declarationDoc.number : '') + '" class="field-input" placeholder="ЕАЭС N RU..."><input id="edit-prod-decllink" value="' + (p.declarationDoc ? p.declarationDoc.link : '') + '" class="field-input mt-1" placeholder="https://pub.fsa.gov.ru/..."></div>';
+        if (rules.честныйзнак !== 'hidden') html += '<div><label class="text-[10px] text-gray-600">«Честный ЗНАК» ' + Compliance.getDocStatusText(rules.честныйзнак) + '</label><input id="edit-prod-cz" value="' + (p.chestnyZnakDoc ? p.chestnyZnakDoc.code : '') + '" class="field-input" placeholder="Код маркировки"></div>';
         const templates = Compliance.getTemplatesForSubcategory(DB.currentVendorStallId, p.subcategoryId);
-        if (templates.length > 0) {
-            html += '<div class="pt-2 border-t border-blue-200"><div class="text-[10px] text-gray-600 mb-1">📋 Ваши шаблоны:</div><div class="flex flex-wrap gap-1">' + templates.map(t => '<button onclick="app.applyTemplate(\'' + t.id + '\')" class="bg-white border border-blue-300 text-blue-700 text-[10px] px-2 py-1 rounded hover:bg-blue-50">' + t.name + '</button>').join('') + '</div></div>';
-        }
+        if (templates.length > 0) html += '<div class="pt-2 border-t border-blue-200"><div class="text-[10px] text-gray-600 mb-1">📋 Ваши шаблоны:</div><div class="flex flex-wrap gap-1">' + templates.map(t => '<button onclick="app.applyTemplate(\'' + t.id + '\')" class="bg-white border border-blue-300 text-blue-700 text-[10px] px-2 py-1 rounded hover:bg-blue-50">' + t.name + '</button>').join('') + '</div></div>';
         html += '</div></div>';
         return html;
     },
@@ -1277,14 +1185,11 @@ const app = {
             declarationDoc: document.getElementById('edit-prod-declnum') ? { number: document.getElementById('edit-prod-declnum').value, link: document.getElementById('edit-prod-decllink') ? document.getElementById('edit-prod-decllink').value : '' } : null,
             chestnyZnakDoc: document.getElementById('edit-prod-cz') ? { code: document.getElementById('edit-prod-cz').value } : null
         };
-
-        // COMPLIANCE: проверка
         const forbidden = Compliance.checkForbidden(updates.name);
         if (forbidden.forbidden) { this.showToast('🚫 ' + forbidden.category + ' — запрещено'); return; }
         const testProduct = { ...DB.getProduct(pid), ...updates };
         const validation = Compliance.validateDocs(testProduct);
         if (!validation.canSave) { this.showToast('⚠️ ' + validation.missing.join(', ')); return; }
-
         DB.updateProduct(pid, updates);
         this.closeProductModal(); this.renderVendorProducts(); this.showToast('✅ Сохранено');
     },
@@ -1401,11 +1306,8 @@ const app = {
         const stockVal = document.getElementById('new-prod-stock').value.trim();
         const stock = stockVal === '' ? null : parseFloat(stockVal);
         if (!name || isNaN(pricePerUnit)) { this.showToast('⚠️ Заполните название и цену'); return; }
-
-        // COMPLIANCE: проверка запрещёнки
         const forbidden = Compliance.checkForbidden(name);
         if (forbidden.forbidden) { this.showToast('🚫 ' + forbidden.category + ' — запрещено к продаже'); return; }
-
         const stall = DB.getStall(DB.currentVendorStallId);
         const newProduct = {
             stallId: DB.currentVendorStallId, categoryId, subcategoryId, name, pricePerUnit,
@@ -1424,11 +1326,8 @@ const app = {
             chestnyZnakDoc: document.getElementById('new-prod-cz') ? { code: document.getElementById('new-prod-cz').value } : null,
             brand: stall ? stall.name : '', country: 'Россия', productType: DB.getSubcategory(subcategoryId) ? DB.getSubcategory(subcategoryId).name : ''
         };
-
-        // COMPLIANCE: проверка документов
         const validation = Compliance.validateDocs(newProduct);
         if (!validation.canSave) { this.showToast('⚠️ ' + validation.missing.join(', ')); return; }
-
         const result = DB.addProduct(newProduct);
         if (result.error) { this.showToast('🚫 ' + result.error); return; }
         this.closeProductModal(); this.renderVendorProducts(); this.showToast('✅ Товар добавлен (на модерации)');
@@ -1509,6 +1408,102 @@ const app = {
     },
 
     showVendorOrders() { this.showScreen('screen-picker'); },
+
+    // ===== РЕГИСТРАЦИЯ ЛАВКИ =====
+    startVendorRegistration() {
+        this.pendingRegistration = { step: 1 };
+        this.showRegistrationModal();
+    },
+
+    showRegistrationModal() {
+        const modal = document.getElementById('product-modal');
+        const content = document.getElementById('product-modal-content');
+        const reg = this.pendingRegistration;
+        if (!reg) return;
+        let stepContent = '';
+        if (reg.step === 1) {
+            stepContent = '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (1/4): Контакты</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2"><div><label class="text-[11px] text-gray-600 font-semibold">Телефон</label><input id="reg-v-phone" value="' + (reg.phone || '') + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">Имя владельца</label><input id="reg-v-owner" value="' + (reg.owner || '') + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">Название лавки</label><input id="reg-v-name" value="' + (reg.name || '') + '" class="field-input"></div><button onclick="app.nextRegStep()" class="btn-primary w-full py-2.5 text-sm">Далее →</button></div></div>';
+        } else if (reg.step === 2) {
+            stepContent = '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (2/4): Юр. данные</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2"><div><label class="text-[11px] text-gray-600 font-semibold">Юр. форма</label><select id="reg-v-legalform" class="field-select"><option value="ИП">ИП</option><option value="ООО">ООО</option><option value="КФХ">КФХ</option><option value="Самозанятый">Самозанятый</option></select></div><div><label class="text-[11px] text-gray-600 font-semibold">Юр. название</label><input id="reg-v-legalname" value="' + (reg.legalName || '') + '" class="field-input" placeholder="ИП Иванов И.И."></div><div><label class="text-[11px] text-gray-600 font-semibold">ИНН</label><input id="reg-v-inn" value="' + (reg.inn || '') + '" class="field-input" placeholder="10 или 12 цифр"></div><div><label class="text-[11px] text-gray-600 font-semibold">Система налогообложения</label><select id="reg-v-tax" class="field-select"><option value="УСН 6%">УСН 6%</option><option value="УСН 15%">УСН 15%</option><option value="ОСН">ОСН</option><option value="ЕСХН">ЕСХН</option><option value="НПД (самозанятый)">НПД (самозанятый)</option></select></div><button onclick="app.nextRegStep()" class="btn-primary w-full py-2.5 text-sm">Далее →</button></div></div>';
+        } else if (reg.step === 3) {
+            stepContent = '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (3/4): Режим работы</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2"><div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Открытие</label><input id="reg-v-open" type="time" value="' + (reg.open || '08:00') + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">Закрытие</label><input id="reg-v-close" type="time" value="' + (reg.close || '20:00') + '" class="field-input"></div></div><div><label class="text-[11px] text-gray-600 font-semibold">Рабочие дни</label><div class="flex flex-wrap gap-1 mt-1" id="reg-v-days"></div></div><button onclick="app.nextRegStep()" class="btn-primary w-full py-2.5 text-sm">Далее →</button></div></div>';
+        } else if (reg.step === 4) {
+            stepContent = '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Регистрация лавки (4/4): Доступ</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2"><div><label class="text-[11px] text-gray-600 font-semibold">Логин для входа</label><input id="reg-v-login" value="' + (reg.login || '') + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">PIN-код (4 цифры)</label><input id="reg-v-pin" type="password" maxlength="4" value="' + (reg.pin || '') + '" class="field-input"></div><div class="bg-green-50 rounded-xl p-3 text-xs text-green-800">✅ После регистрации вы сможете загружать товары. Все товары проходят проверку Compliance.</div><button onclick="app.finishVendorRegistration()" class="btn-primary w-full py-2.5 text-sm">Зарегистрировать лавку</button></div></div>';
+        }
+        content.innerHTML = stepContent;
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+        if (reg.step === 3) {
+            const daysContainer = document.getElementById('reg-v-days');
+            if (daysContainer) {
+                const dayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+                const selectedDays = reg.days || [1,2,3,4,5,6];
+                daysContainer.innerHTML = dayNames.map((d, i) => '<label class="flex items-center gap-1 bg-gray-100 rounded-lg px-2 py-1 cursor-pointer"><input type="checkbox" value="' + i + '" ' + (selectedDays.includes(i) ? 'checked' : '') + ' class="reg-day-cb"><span class="text-xs">' + d + '</span></label>').join('');
+            }
+        }
+    },
+
+    nextRegStep() {
+        const reg = this.pendingRegistration;
+        if (reg.step === 1) {
+            reg.phone = document.getElementById('reg-v-phone').value.trim();
+            reg.owner = document.getElementById('reg-v-owner').value.trim();
+            reg.name = document.getElementById('reg-v-name').value.trim();
+            if (!reg.phone || !reg.owner || !reg.name) { this.showToast('⚠️ Заполните все поля'); return; }
+        } else if (reg.step === 2) {
+            reg.legalForm = document.getElementById('reg-v-legalform').value;
+            reg.legalName = document.getElementById('reg-v-legalname').value.trim();
+            reg.inn = document.getElementById('reg-v-inn').value.trim();
+            reg.taxSystem = document.getElementById('reg-v-tax').value;
+            if (!reg.legalName || !reg.inn) { this.showToast('⚠️ Заполните юр. данные'); return; }
+        } else if (reg.step === 3) {
+            reg.open = document.getElementById('reg-v-open').value;
+            reg.close = document.getElementById('reg-v-close').value;
+            const cbs = document.querySelectorAll('.reg-day-cb:checked');
+            reg.days = Array.from(cbs).map(cb => parseInt(cb.value));
+            if (reg.days.length === 0) { this.showToast('⚠️ Выберите рабочие дни'); return; }
+        }
+        reg.step++;
+        this.showRegistrationModal();
+    },
+
+    finishVendorRegistration() {
+        const reg = this.pendingRegistration;
+        reg.login = document.getElementById('reg-v-login').value.trim();
+        reg.pin = document.getElementById('reg-v-pin').value.trim();
+        if (!reg.login || reg.pin.length !== 4) { this.showToast('⚠️ Логин и 4-значный PIN обязательны'); return; }
+        if (DB.stalls.find(s => s.login === reg.login)) { this.showToast('⚠️ Логин уже занят'); return; }
+        const market = DB.getCurrentMarket();
+        const stallNumber = '№' + (DB.stalls.length + 1);
+        const newStall = {
+            id: 'stall-' + Date.now(),
+            marketId: market ? market.id : 'south',
+            number: stallNumber,
+            name: reg.name,
+            owner: reg.owner,
+            rating: 5.0,
+            photo: null,
+            description: 'Новая лавка на рынке',
+            specialization: 'mixed',
+            legalName: reg.legalForm + ' ' + reg.legalName,
+            inn: reg.inn,
+            tradePlace: stallNumber,
+            login: reg.login,
+            pin: reg.pin,
+            workHours: { open: reg.open, close: reg.close, days: reg.days },
+            closedToday: false,
+            taxSystem: reg.taxSystem,
+            registered: true
+        };
+        DB.stalls.push(newStall);
+        DB.save(DB_KEYS.STALLS, DB.stalls);
+        DB.currentVendorStallId = newStall.id;
+        DB.save(DB_KEYS.CURRENT_VENDOR, newStall.id);
+        DB.login(reg.phone, 'vendor');
+        this.closeProductModal();
+        this.pendingRegistration = null;
+        this.showMainApp();
+        this.showToast('✅ Лавка зарегистрирована! Теперь вы можете добавлять товары.');
+    },
 
     // ===== ИИ-ЧАТ =====
     renderChat() {
@@ -1724,8 +1719,10 @@ const app = {
     saveAdminSettings() {
         DB.settings.commissionPercent = parseFloat(document.getElementById('admin-commission').value) || 12;
         DB.settings.reservePercent = parseFloat(document.getElementById('admin-reserve').value) || 10;
-        DB.settings.deliveryFee = parseFloat(document.getElementById('admin-delivery').value) || 149;
+        DB.settings.deliveryFee = parseFloat(document.getElementById('admin-delivery').value) || 120;
         DB.settings.freeDeliveryThreshold = parseFloat(document.getElementById('admin-free-delivery').value) || 2500;
+        DB.settings.roadCoefficient = parseFloat(document.getElementById('admin-road-coeff').value) || 1.28;
+        DB.settings.pricePerKmCity = parseFloat(document.getElementById('admin-price-km').value) || 22;
         DB.save(DB_KEYS.SETTINGS, DB.settings);
         this.showToast('✅ Настройки сохранены'); this.renderAdmin();
     },
