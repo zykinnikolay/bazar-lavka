@@ -1023,16 +1023,34 @@ const app = {
 
     // ===== ЛАВКА =====
     renderVendorStallSelector() {
-        const s = document.getElementById('vendor-stall-selector');
-        if (!s) return;
-        s.innerHTML = '';
-        DB.stalls.forEach(st => {
-            const o = document.createElement('option');
-            o.value = st.id; o.textContent = 'Прилавок ' + st.number + ' • ' + st.name;
-            if (st.id === DB.currentVendorStallId) o.selected = true;
-            s.appendChild(o);
-        });
-    },
+    const s = document.getElementById('vendor-stall-selector');
+    if (!s) return;
+    s.innerHTML = '';
+    
+    // Продавцу показываем только его лавку (нельзя переключиться)
+    if (DB.isVendor() && !DB.isAdmin()) {
+        const stall = DB.getStall(DB.currentVendorStallId);
+        if (stall) {
+            const opt = document.createElement('option');
+            opt.value = stall.id;
+            opt.textContent = '🔒 ' + stall.name + ' (ваша лавка)';
+            opt.selected = true;
+            s.appendChild(opt);
+            s.disabled = true; // блокируем переключение
+            s.classList.add('opacity-60', 'cursor-not-allowed');
+        }
+        return;
+    }
+    
+    // Админу показываем все лавки для переключения
+    DB.stalls.forEach(st => {
+        const opt = document.createElement('option');
+        opt.value = st.id;
+        opt.textContent = 'Прилавок ' + st.number + ' • ' + st.name;
+        if (st.id === DB.currentVendorStallId) opt.selected = true;
+        s.appendChild(opt);
+    });
+},
     switchVendorStall(id) { DB.currentVendorStallId = id; DB.save(DB_KEYS.CURRENT_VENDOR, id); this.renderVendorHeader(); this.renderVendorProducts(); },
 
     renderVendorHeader() {
