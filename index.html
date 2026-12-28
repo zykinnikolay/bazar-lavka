@@ -16,7 +16,7 @@
 <body>
     <div id="app-shell" class="min-h-screen bg-surface">
 
-        <!-- ЭКРАН ВХОДА ПАРТНЁРОВ (лавка/сборщик/курьер/админ) -->
+        <!-- ЭКРАН ВХОДА ПАРТНЁРОВ -->
         <div id="screen-login" class="min-h-screen flex items-center justify-center p-4">
             <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full">
                 <div class="text-center mb-6">
@@ -65,14 +65,15 @@
                             <span id="header-market-name" class="font-medium">Фермерский рынок «Южный»</span>
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </button>
-                        <div class="flex-1 max-w-2xl">
+                        <div class="flex-1 max-w-2xl relative">
                             <div class="search-bar flex items-center gap-2 bg-gray-100 rounded-lg px-4 py-2">
                                 <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                                <input id="search-input" type="text" placeholder="Найти фермерское мясо, сыр, овощи..." class="bg-transparent border-none outline-none text-sm w-full" oninput="app.handleSearch(this.value)">
+                                <input id="search-input" type="text" placeholder="Найти фермерское мясо, сыр, овощи..." class="bg-transparent border-none outline-none text-sm w-full" oninput="app.handleSearch(this.value)" onfocus="app.showSearchSuggestions()" onblur="setTimeout(()=>app.hideSearchDropdown(), 200)">
+                                <button onclick="document.getElementById('search-input').value=''; app.hideSearchDropdown()" class="text-gray-400 hover:text-gray-600 text-xl hidden" id="search-clear-btn">×</button>
                             </div>
+                            <div id="search-dropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 overflow-hidden max-h-96 overflow-y-auto"></div>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button onclick="app.showScreen('screen-buyer')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-buyer">🏪 Витрина</button>
                             <button id="auth-btn" onclick="app.openCustomerAuth()" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-bold flex items-center gap-2">
                                 <span>👤</span>
                                 <span id="auth-btn-text">Войти</span>
@@ -106,46 +107,81 @@
                         <span id="cart-badge-mobile" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full hidden">0</span>
                     </button>
                 </div>
-                <div class="search-bar flex items-center gap-2 bg-gray-100 rounded-xl px-3 py-2">
-                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input id="search-input-mobile" type="text" placeholder="Найти фермерское мясо, сыр, овощи..." class="bg-transparent border-none outline-none text-sm w-full" oninput="app.handleSearch(this.value)">
+                <div class="relative">
+                    <div class="search-bar flex items-center gap-2 bg-gray-100 rounded-xl px-3 py-2">
+                        <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input id="search-input-mobile" type="text" placeholder="Найти фермерское мясо, сыр, овощи..." class="bg-transparent border-none outline-none text-sm w-full" oninput="app.handleSearch(this.value)" onfocus="app.showSearchSuggestions()" onblur="setTimeout(()=>app.hideSearchDropdown(), 200)">
+                    </div>
+                    <div id="search-dropdown-mobile" class="hidden absolute left-0 right-0 top-full mt-2 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 overflow-hidden max-h-96 overflow-y-auto"></div>
                 </div>
             </header>
 
             <main id="main-content" class="max-w-7xl mx-auto px-3 md:px-6 py-4 pb-24 md:pb-8">
 
-                <!-- ВИТРИНА -->
+                <!-- ВИТРИНА С ЛЕВОЙ КОЛОНКОЙ КАТЕГОРИЙ (как в Самокате) -->
                 <div id="screen-buyer" class="screen active">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                        <div class="promo-banner relative overflow-hidden rounded-2xl p-6 text-white">
-                            <div class="relative z-10"><div class="text-xs font-semibold uppercase tracking-wider opacity-90">Фермерский привоз сегодня</div><div class="text-2xl font-extrabold leading-tight mt-2">Бесплатная доставка<br>от 2 500 ₽</div><button class="mt-4 bg-white text-brand-700 text-sm font-bold px-4 py-2 rounded-lg shadow-sm">Смотреть акции</button></div>
-                            <div class="absolute -right-4 -bottom-4 text-8xl opacity-30">🥬🍅🧀</div>
-                        </div>
-                        <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
-                            <div id="map-wrapper" class="relative transition-all duration-300" style="height:200px">
-                                <div id="yandex-map" class="w-full h-full"></div>
-                                <div class="absolute top-2 left-2 right-2 bg-white/95 backdrop-blur rounded-xl px-3 py-2 flex items-center gap-2 shadow-sm">
-                                    <span class="text-lg">📍</span>
-                                    <div class="flex-1 min-w-0"><div class="text-[10px] text-gray-500 uppercase font-semibold">Доставка от</div><div class="text-sm font-bold text-gray-900" id="map-delivery-time">35–45 мин</div></div>
-                                    <span id="map-market-status" class="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">Открыт</span>
+                    
+                    <!-- Промо-баннер -->
+                    <div class="promo-banner relative overflow-hidden rounded-2xl p-6 text-white mb-4">
+                        <div class="relative z-10"><div class="text-xs font-semibold uppercase tracking-wider opacity-90">Фермерский привоз сегодня</div><div class="text-2xl font-extrabold leading-tight mt-2">Бесплатная доставка<br>от 2 500 ₽</div></div>
+                        <div class="absolute -right-4 -bottom-4 text-8xl opacity-30">🥬🍅🧀</div>
+                    </div>
+
+                    <!-- Двухколоночный layout: категории слева + контент справа -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                        
+                        <!-- ЛЕВАЯ КОЛОНКА: Категории (sticky) -->
+                        <aside class="md:col-span-3 lg:col-span-2">
+                            <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm md:sticky md:top-24">
+                                <h3 class="text-sm font-extrabold text-gray-900 mb-2 px-2">Категории</h3>
+                                <nav id="category-sidebar" class="space-y-1">
+                                    <!-- Заполняется через JS -->
+                                </nav>
+                            </div>
+                        </aside>
+
+                        <!-- ПРАВАЯ КОЛОНКА: Контент категории -->
+                        <section class="md:col-span-9 lg:col-span-10 space-y-6">
+                            
+                            <!-- Карта рынка -->
+                            <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
+                                <div id="map-wrapper" class="relative transition-all duration-300" style="height:180px">
+                                    <div id="yandex-map" class="w-full h-full"></div>
+                                    <div class="absolute top-2 left-2 right-2 bg-white/95 backdrop-blur rounded-xl px-3 py-2 flex items-center gap-2 shadow-sm">
+                                        <span class="text-lg">📍</span>
+                                        <div class="flex-1 min-w-0"><div class="text-[10px] text-gray-500 uppercase font-semibold">Доставка от</div><div class="text-sm font-bold text-gray-900" id="map-delivery-time">35–45 мин</div></div>
+                                        <span id="map-market-status" class="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">Открыт</span>
+                                    </div>
+                                </div>
+                                <button onclick="app.toggleMapExpand()" class="w-full py-2 text-xs font-semibold text-brand-600 bg-brand-50 hover:bg-brand-100 transition flex items-center justify-center gap-1">
+                                    <span id="map-expand-text">Развернуть карту</span>
+                                    <svg id="map-expand-icon" class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                            </div>
+
+                            <!-- Заголовок текущей категории -->
+                            <div class="flex items-center justify-between">
+                                <h2 id="current-category-title" class="text-2xl font-extrabold text-gray-900">Все товары</h2>
+                                <div class="flex gap-1">
+                                    <button id="tab-all" class="tab-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-brand-500 text-white" onclick="app.switchBuyerTab('all')">Все</button>
+                                    <button id="tab-sale" class="tab-btn px-3 py-1.5 text-xs font-bold rounded-lg text-gray-500 hover:bg-gray-100" onclick="app.switchBuyerTab('sale')">🔥 Акции</button>
                                 </div>
                             </div>
-                            <button onclick="app.toggleMapExpand()" class="w-full py-2 text-xs font-semibold text-brand-600 bg-brand-50 hover:bg-brand-100 transition flex items-center justify-center gap-1">
-                                <span id="map-expand-text">Развернуть карту</span>
-                                <svg id="map-expand-icon" class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
-                        </div>
+
+                            <!-- Подкатегории (чипсы) -->
+                            <div id="subcategory-chips" class="flex gap-2 overflow-x-auto pb-2 no-scrollbar"></div>
+
+                            <!-- Сетка товаров -->
+                            <div id="products-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3"></div>
+
+                            <!-- Прилавки (альтернативный вид) -->
+                            <div id="buyer-stalls-view" class="hidden space-y-3">
+                                <h3 class="text-lg font-extrabold text-gray-900 mb-3">Прилавки рынка</h3>
+                                <div id="stalls-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                            </div>
+
+                        </section>
                     </div>
-                    <div class="flex bg-white rounded-xl p-1 border border-gray-100 mb-4 max-w-md">
-                        <button id="tab-categories" class="tab-btn flex-1 py-2 text-xs font-bold rounded-lg bg-brand-500 text-white" onclick="app.switchBuyerTab('categories')">По категориям</button>
-                        <button id="tab-stalls" class="tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500" onclick="app.switchBuyerTab('stalls')">По прилавкам</button>
-                        <button id="tab-sale" class="tab-btn flex-1 py-2 text-xs font-bold rounded-lg text-gray-500" onclick="app.switchBuyerTab('sale')">🔥 Акции</button>
-                    </div>
-                    <div id="buyer-categories-view" class="space-y-6">
-                        <div><h3 class="text-lg font-extrabold text-gray-900 mb-3">Категории</h3><div id="categories-grid" class="grid grid-cols-3 md:grid-cols-6 gap-3"></div></div>
-                        <div><h3 class="text-lg font-extrabold text-gray-900 mb-3">Свежее сегодня</h3><div id="products-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3"></div></div>
-                    </div>
-                    <div id="buyer-stalls-view" class="space-y-3 hidden"><h3 class="text-lg font-extrabold text-gray-900 mb-3">Прилавки рынка</h3><div id="stalls-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div></div>
                 </div>
 
                 <!-- СБОРЩИК -->
@@ -276,11 +312,10 @@
                 </div>
             </footer>
 
-            <!-- МОБИЛЬНАЯ НАВИГАЦИЯ (только для партнёров, покупатель не видит) -->
+            <!-- МОБИЛЬНАЯ НАВИГАЦИЯ -->
             <nav id="bottom-nav" class="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-lg border-t border-gray-200 flex justify-around py-2 pb-3 z-40 shadow-lg">
                 <button onclick="app.showScreen('screen-buyer')" class="nav-btn active flex flex-col items-center py-1 px-2" data-screen="screen-buyer"><span class="text-xl">🏪</span><span class="text-[10px] font-bold mt-0.5">Витрина</span></button>
-                <button onclick="app.showScreen('screen-picker')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-picker"><span class="text-xl">📦</span><span class="text-[10px] font-bold mt-0.5">Сборка</span></button>
-                <button onclick="app.showScreen('screen-courier')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-courier"><span class="text-xl">🚚</span><span class="text-[10px] font-bold mt-0.5">Курьер</span></button>
+                <button onclick="app.showScreen('screen-cart')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-cart"><span class="text-xl">🛒</span><span class="text-[10px] font-bold mt-0.5">Корзина</span></button>
                 <button onclick="app.showScreen('screen-vendor')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-vendor"><span class="text-xl">🧑‍🌾</span><span class="text-[10px] font-bold mt-0.5">Лавка</span></button>
                 <button onclick="app.showScreen('screen-admin')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-admin"><span class="text-xl">⚙️</span><span class="text-[10px] font-bold mt-0.5">Админ</span></button>
             </nav>
@@ -288,7 +323,7 @@
             <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[100] space-y-2 w-[90%] max-w-[400px] pointer-events-none"></div>
             <div id="product-modal" class="fixed inset-0 bg-black/60 z-[90] hidden items-center justify-center p-4" onclick="if(event.target===this) app.closeProductModal()"><div id="product-modal-content" class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"></div></div>
 
-            <!-- МОДАЛКА ВХОДА ПОКУПАТЕЛЯ (как у Пятёрочки) -->
+            <!-- МОДАЛКА ВХОДА ПОКУПАТЕЛЯ -->
             <div id="customer-auth-modal" class="fixed inset-0 bg-black/60 z-[95] hidden items-center justify-center p-4" onclick="if(event.target===this) app.closeCustomerAuth()">
                 <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden">
                     <div class="p-6">
@@ -297,23 +332,43 @@
                             <button onclick="app.closeCustomerAuth()" class="text-gray-400 text-2xl hover:text-gray-600">×</button>
                         </div>
                         <div class="space-y-3">
-                            <div>
-                                <label class="text-xs text-gray-600 font-semibold">Номер телефона</label>
-                                <input id="cust-auth-phone" type="tel" placeholder="+7 (___) ___-__-__" class="field-input mt-1" value="+7">
-                            </div>
+                            <div><label class="text-xs text-gray-600 font-semibold">Номер телефона</label><input id="cust-auth-phone" type="tel" placeholder="+7 (___) ___-__-__" class="field-input mt-1" value="+7"></div>
                             <button onclick="app.sendCustomerSms()" class="btn-primary w-full py-3 text-sm font-bold">Получить код</button>
                             <div id="cust-sms-block" class="hidden space-y-3 pt-2 border-t border-gray-100">
-                                <div>
-                                    <label class="text-xs text-gray-600 font-semibold">Код из SMS</label>
-                                    <input id="cust-auth-code" type="text" maxlength="4" placeholder="0000" class="field-input mt-1 text-center text-2xl tracking-widest font-bold">
-                                </div>
+                                <div><label class="text-xs text-gray-600 font-semibold">Код из SMS</label><input id="cust-auth-code" type="text" maxlength="4" placeholder="0000" class="field-input mt-1 text-center text-2xl tracking-widest font-bold"></div>
                                 <button onclick="app.verifyCustomerSms()" class="bg-green-600 hover:bg-green-700 text-white w-full py-3 rounded-xl font-bold text-sm">Подтвердить</button>
                                 <p class="text-[10px] text-gray-400 text-center">Демо-код: <b>1234</b></p>
                             </div>
                         </div>
                     </div>
-                    <div class="bg-gray-50 px-6 py-3 text-[10px] text-gray-500 text-center border-t border-gray-100">
-                        Нажимая «Получить код», вы соглашаетесь с обработкой персональных данных
+                    <div class="bg-gray-50 px-6 py-3 text-[10px] text-gray-500 text-center border-t border-gray-100">Нажимая «Получить код», вы соглашаетесь с обработкой персональных данных</div>
+                </div>
+            </div>
+
+            <!-- МОДАЛКА АДРЕСА ДОСТАВКИ -->
+            <div id="delivery-address-modal" class="fixed inset-0 bg-black/60 z-[95] hidden items-center justify-center p-4" onclick="if(event.target===this) app.closeDeliveryAddressModal()">
+                <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden">
+                    <div class="p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-xl font-extrabold text-gray-900">📍 Адрес доставки</h3>
+                            <button onclick="app.closeDeliveryAddressModal()" class="text-gray-400 text-2xl hover:text-gray-600">×</button>
+                        </div>
+                        <div class="space-y-3">
+                            <div><label class="text-xs text-gray-600 font-semibold">Телефон для связи *</label><input id="del-phone" type="tel" placeholder="+7 (___) ___-__-__" class="field-input mt-1"></div>
+                            <div><label class="text-xs text-gray-600 font-semibold">Имя получателя *</label><input id="del-name" type="text" placeholder="Как к вам обращаться" class="field-input mt-1"></div>
+                            <div><label class="text-xs text-gray-600 font-semibold">Улица и дом *</label><input id="del-address" type="text" placeholder="ул. Примерная, д. 1" class="field-input mt-1"></div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div><label class="text-xs text-gray-600 font-semibold">Подъезд</label><input id="del-entrance" type="text" placeholder="1" class="field-input mt-1"></div>
+                                <div><label class="text-xs text-gray-600 font-semibold">Этаж</label><input id="del-floor" type="text" placeholder="5" class="field-input mt-1"></div>
+                                <div><label class="text-xs text-gray-600 font-semibold">Квартира</label><input id="del-apt" type="text" placeholder="42" class="field-input mt-1"></div>
+                            </div>
+                            <div><label class="text-xs text-gray-600 font-semibold">Домофон / комментарий</label><input id="del-intercom" type="text" placeholder="Код домофона, ориентир" class="field-input mt-1"></div>
+                            <div class="flex items-center gap-2 pt-2">
+                                <input type="checkbox" id="del-save-address" class="rounded">
+                                <label for="del-save-address" class="text-xs text-gray-600">Сохранить адрес для будущих заказов</label>
+                            </div>
+                            <button onclick="app.confirmDeliveryAddress()" class="btn-primary w-full py-3 text-sm font-bold mt-2">Продолжить оформление</button>
+                        </div>
                     </div>
                 </div>
             </div>
