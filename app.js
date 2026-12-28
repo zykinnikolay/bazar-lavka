@@ -1022,27 +1022,22 @@ const app = {
     },
 
     // ===== ЛАВКА =====
-    renderVendorStallSelector() {
-    const s = document.getElementById('vendor-stall-selector');
-    if (!s) return;
-    s.innerHTML = '';
+   renderVendorStallSelector() {
+    const wrap = document.getElementById('vendor-stall-selector-wrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
     
-    // Продавцу показываем только его лавку (нельзя переключиться)
     if (DB.isVendor() && !DB.isAdmin()) {
         const stall = DB.getStall(DB.currentVendorStallId);
         if (stall) {
-            const opt = document.createElement('option');
-            opt.value = stall.id;
-            opt.textContent = '🔒 ' + stall.name + ' (ваша лавка)';
-            opt.selected = true;
-            s.appendChild(opt);
-            s.disabled = true; // блокируем переключение
-            s.classList.add('opacity-60', 'cursor-not-allowed');
+            wrap.innerHTML = '<div class="bg-brand-50 border border-brand-200 rounded-lg px-3 py-2 text-xs font-bold text-brand-900">🔒 ' + stall.name + ' (ваша лавка)</div>';
         }
         return;
     }
     
-    // Админу показываем все лавки для переключения
+    const s = document.createElement('select');
+    s.className = 'w-full text-xs bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5';
+    s.onchange = () => app.switchVendorStall(s.value);
     DB.stalls.forEach(st => {
         const opt = document.createElement('option');
         opt.value = st.id;
@@ -1050,6 +1045,8 @@ const app = {
         if (st.id === DB.currentVendorStallId) opt.selected = true;
         s.appendChild(opt);
     });
+    wrap.appendChild(s);
+},
 },
     switchVendorStall(id) { DB.currentVendorStallId = id; DB.save(DB_KEYS.CURRENT_VENDOR, id); this.renderVendorHeader(); this.renderVendorProducts(); },
 
