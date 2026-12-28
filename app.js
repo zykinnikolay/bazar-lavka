@@ -1,11 +1,9 @@
 // ============================================================
-// БИЗНЕС-ЛОГИКА "БазарЛавка" v4
-// Авторизация + роли + галерея + остатки + юр. блоки РФ
+// БИЗНЕС-ЛОГИКА "БазарЛавка" v4 + UI-редактор
 // ============================================================
 
 const AI_ENDPOINT = '/api/ai';
 
-// ---------- УТИЛИТЫ ФАСОВКИ ----------
 const PACKAGING_OPTIONS = [
     { value: 'pcs-1-шт', unitType: 'pcs', unitLabel: 'шт', step: 1, label: 'Поштучно (1 шт)' },
     { value: 'pcs-1-л', unitType: 'pcs', unitLabel: 'л', step: 1, label: 'Литр (1 л)' },
@@ -79,7 +77,6 @@ async function compressImages(files) {
     return results;
 }
 
-// ---------- ГЛАВНЫЙ ОБЪЕКТ ----------
 const app = {
     ymap: null,
     marketPlacemarks: [],
@@ -89,7 +86,6 @@ const app = {
     editingImages: [],
     initialized: false,
 
-    // ===== ИНИЦИАЛИЗАЦИЯ =====
     init() {
         this.initLoginListeners();
         this.checkAuth();
@@ -123,9 +119,7 @@ const app = {
     doLogin() {
         const phone = document.getElementById('login-phone').value.trim();
         const role = document.getElementById('login-role').value;
-
         if (!phone) { this.showToast('⚠️ Введите телефон'); return; }
-
         if (role === 'vendor') {
             const login = document.getElementById('login-vendor-login').value.trim();
             const pin = document.getElementById('login-vendor-pin').value.trim();
@@ -137,7 +131,6 @@ const app = {
         } else {
             DB.login(phone, role);
         }
-
         this.showMainApp();
         this.showToast('✅ Добро пожаловать, ' + DB.getCurrentUser().name + '!');
     },
@@ -172,22 +165,21 @@ const app = {
         const user = DB.getCurrentUser();
         if (!user) return;
 
-        // Управление видимостью вкладок по роли
         const roleVisibility = {
-            'screen-buyer': true, // все видят витрину
+            'screen-buyer': true,
             'screen-picker': DB.isPicker() || DB.isAdmin(),
             'screen-vendor': DB.isVendor() || DB.isAdmin(),
-            'screen-admin': DB.isAdmin()
+            'screen-admin': DB.isAdmin(),
+            'screen-editor': DB.isAdmin()
         };
 
-        ['screen-buyer', 'screen-picker', 'screen-vendor', 'screen-admin'].forEach(screenId => {
+        ['screen-buyer', 'screen-picker', 'screen-vendor', 'screen-admin', 'screen-editor'].forEach(screenId => {
             const visible = roleVisibility[screenId];
             document.querySelectorAll('[data-screen="' + screenId + '"]').forEach(el => {
                 el.style.display = visible ? '' : 'none';
             });
         });
 
-        // Открываем первый доступный экран
         let firstScreen = 'screen-buyer';
         if (DB.isPicker() && !DB.isCustomer()) firstScreen = 'screen-picker';
         else if (DB.isVendor()) firstScreen = 'screen-vendor';
@@ -220,7 +212,6 @@ const app = {
         this.showScreen(firstScreen);
     },
 
-    // ===== КАРТА =====
     initMap() {
         if (typeof ymaps === 'undefined') { console.warn('Яндекс Карты не загружены'); return; }
         ymaps.ready(() => {
@@ -264,7 +255,6 @@ const app = {
         if (this.ymap) setTimeout(() => this.ymap.container.fitToViewport(), 350);
     },
 
-    // ===== ЭКРАНЫ =====
     showScreen(id) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         const t = document.getElementById(id);
@@ -279,10 +269,10 @@ const app = {
         if (id === 'screen-picker') this.renderPickerOrders();
         if (id === 'screen-vendor') { this.renderVendorStallSelector(); this.renderVendorProducts(); }
         if (id === 'screen-admin') this.renderAdmin();
+        if (id === 'screen-editor' && typeof AdminEditor !== 'undefined') AdminEditor.init();
         window.scrollTo(0, 0);
     },
 
-    // ===== ВИТРИНА =====
     renderCategories() {
         const c = document.getElementById('categories-grid');
         if (!c) return;
@@ -330,7 +320,6 @@ const app = {
         const inCart = DB.cart.find(i => i.productId === p.id);
         const mainImg = DB.getMainImage(p);
         const stockBadge = this.renderStockBadgeForCard(p);
-
         const div = document.createElement('div');
         div.className = 'product-card';
         div.innerHTML =
@@ -454,7 +443,6 @@ const app = {
         }
     },
 
-    // ===== РЫНОК =====
     selectMarket(id) {
         const m = DB.getMarket(id);
         if (!m) return;
@@ -500,7 +488,6 @@ const app = {
     },
     pickMarketFromModal(id) { this.closeProductModal(); this.selectMarket(id); },
 
-    // ===== МОДАЛКА ТОВАРА =====
     openProductModal(pid) {
         const p = DB.getProduct(pid);
         if (!p) return;
@@ -509,7 +496,6 @@ const app = {
         const modal = document.getElementById('product-modal');
         const content = document.getElementById('product-modal-content');
         const isMeat = p.categoryId === 'meat';
-
         const images = p.images && p.images.length ? p.images : [];
         const mainImg = images.length ? images[0] : null;
         let galleryHTML = '<div class="h-56 bg-gray-100 rounded-2xl flex items-center justify-center text-6xl mb-2 overflow-hidden relative">' +
@@ -529,43 +515,28 @@ const app = {
             '</div>' : '';
 
         const ingredientsHTML = p.ingredients ?
-            '<details class="mt-2 bg-gray-50 rounded-xl p-3">' +
-                '<summary class="text-xs font-bold text-gray-700 cursor-pointer">Состав</summary>' +
-                '<div class="text-xs text-gray-600 mt-2">' + p.ingredients + '</div>' +
-            '</details>' : '';
+            '<details class="mt-2 bg-gray-50 rounded-xl p-3"><summary class="text-xs font-bold text-gray-700 cursor-pointer">Состав</summary><div class="text-xs text-gray-600 mt-2">' + p.ingredients + '</div></details>' : '';
 
         let docHTML = '';
         if (p.docType === 'mercury') {
-            docHTML = '<div class="mt-2 bg-green-50 border border-green-200 rounded-xl p-3">' +
-                '<div class="text-xs font-bold text-green-800 mb-1">✅ Ветсанэкспертиза рынка</div>' +
-                '<div class="text-[11px] text-green-700">Продукт прошёл ветеринарный контроль на рынке (ФГИС «Меркурий»). Декларированию не подлежит по ТР ТС 022/2011.</div>' +
-            '</div>';
+            docHTML = '<div class="mt-2 bg-green-50 border border-green-200 rounded-xl p-3"><div class="text-xs font-bold text-green-800 mb-1">✅ Ветсанэкспертиза рынка</div><div class="text-[11px] text-green-700">Продукт прошёл ветеринарный контроль на рынке (ФГИС «Меркурий»). Декларированию не подлежит по ТР ТС 022/2011.</div></div>';
         } else if (p.docType === 'declaration') {
             const declNum = p.declarationNumber || 'не указан';
             const declLink = p.declarationLink || 'https://pub.fsa.gov.ru/pcs/request';
-            docHTML = '<div class="mt-2 bg-blue-50 border border-blue-200 rounded-xl p-3">' +
-                '<div class="text-xs font-bold text-blue-800 mb-1">📄 Декларация соответствия ТР ТС 022/2011</div>' +
-                '<div class="text-[11px] text-blue-700 mb-1">Рег. номер: <b>' + declNum + '</b></div>' +
-                '<a href="' + declLink + '" target="_blank" rel="noopener" class="text-[11px] text-blue-700 underline font-semibold">Проверить в реестре ФСА ↗</a>' +
-            '</div>';
+            docHTML = '<div class="mt-2 bg-blue-50 border border-blue-200 rounded-xl p-3"><div class="text-xs font-bold text-blue-800 mb-1">📄 Декларация соответствия ТР ТС 022/2011</div><div class="text-[11px] text-blue-700 mb-1">Рег. номер: <b>' + declNum + '</b></div><a href="' + declLink + '" target="_blank" rel="noopener" class="text-[11px] text-blue-700 underline font-semibold">Проверить в реестре ФСА ↗</a></div>';
         } else {
-            docHTML = '<div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-3">' +
-                '<div class="text-[11px] text-amber-700">⚠️ Документ качества не указан. Уточните у продавца.</div>' +
-            '</div>';
+            docHTML = '<div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-3"><div class="text-[11px] text-amber-700">⚠️ Документ качества не указан. Уточните у продавца.</div></div>';
         }
 
         const manufacturer = stall ? (stall.legalName || stall.name) : '';
         const detailsHTML =
-            '<div class="mt-3 bg-gray-50 rounded-xl p-3">' +
-                '<div class="text-xs font-bold text-gray-700 mb-2">Характеристики</div>' +
-                '<div class="space-y-1.5 text-xs">' +
-                    '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Фасовка</span><span>' + formatStepLabel(p) + '</span></div>' +
-                    (p.shelfLife ? '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Срок годности</span><span>' + p.shelfLife + '</span></div>' : '') +
-                    (p.storageConditions ? '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Условия хранения</span><span class="text-right">' + p.storageConditions + '</span></div>' : '') +
-                    (manufacturer ? '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Изготовитель</span><span class="text-right">' + manufacturer + '</span></div>' : '') +
-                    (p.country ? '<div class="flex justify-between"><span class="text-gray-500">Страна</span><span>' + p.country + '</span></div>' : '') +
-                '</div>' +
-            '</div>';
+            '<div class="mt-3 bg-gray-50 rounded-xl p-3"><div class="text-xs font-bold text-gray-700 mb-2">Характеристики</div><div class="space-y-1.5 text-xs">' +
+                '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Фасовка</span><span>' + formatStepLabel(p) + '</span></div>' +
+                (p.shelfLife ? '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Срок годности</span><span>' + p.shelfLife + '</span></div>' : '') +
+                (p.storageConditions ? '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Условия хранения</span><span class="text-right">' + p.storageConditions + '</span></div>' : '') +
+                (manufacturer ? '<div class="flex justify-between border-b border-gray-200 pb-1"><span class="text-gray-500">Изготовитель</span><span class="text-right">' + manufacturer + '</span></div>' : '') +
+                (p.country ? '<div class="flex justify-between"><span class="text-gray-500">Страна</span><span>' + p.country + '</span></div>' : '') +
+            '</div></div>';
 
         const cuttingOptions = isMeat ? '<div class="mt-3"><label class="text-xs font-bold text-gray-700">Разделка:</label><div class="grid grid-cols-3 gap-2 mt-1.5">' +
             '<label class="border rounded-lg p-2 text-center cursor-pointer"><input type="radio" name="cutting" value="whole" checked class="hidden"><div class="text-[11px]">Целым куском</div></label>' +
@@ -577,19 +548,10 @@ const app = {
             '<div class="p-4">' +
                 '<div class="flex justify-between items-start mb-2"><div><h3 class="font-extrabold text-lg">' + p.name + '</h3><p class="text-xs text-gray-500">' + (stall ? stall.name : '') + '</p></div><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
                 galleryHTML +
-                '<div class="flex items-baseline gap-2 mb-2">' +
-                    '<span class="text-2xl font-extrabold text-brand-700">' + priceInfo.main + '</span>' +
-                    '<span class="text-xs text-gray-500">' + priceInfo.sub + '</span>' +
-                '</div>' +
+                '<div class="flex items-baseline gap-2 mb-2"><span class="text-2xl font-extrabold text-brand-700">' + priceInfo.main + '</span><span class="text-xs text-gray-500">' + priceInfo.sub + '</span></div>' +
                 '<p class="text-xs text-gray-600 mb-2">' + (p.description || '') + '</p>' +
-                nutritionHTML +
-                ingredientsHTML +
-                docHTML +
-                detailsHTML +
-                cuttingOptions +
-                '<div class="mt-3"><label class="text-xs font-bold text-gray-700">Количество:</label>' +
-                    '<div class="weight-control mt-1.5"><button class="weight-btn" onclick="app.changeModalWeight(-' + p.step + ')">−</button><span id="modal-weight" class="font-extrabold text-sm">' + formatWeight(p.step, p.unitType, p.unitLabel) + '</span><button class="weight-btn" onclick="app.changeModalWeight(' + p.step + ')">+</button></div>' +
-                '</div>' +
+                nutritionHTML + ingredientsHTML + docHTML + detailsHTML + cuttingOptions +
+                '<div class="mt-3"><label class="text-xs font-bold text-gray-700">Количество:</label><div class="weight-control mt-1.5"><button class="weight-btn" onclick="app.changeModalWeight(-' + p.step + ')">−</button><span id="modal-weight" class="font-extrabold text-sm">' + formatWeight(p.step, p.unitType, p.unitLabel) + '</span><button class="weight-btn" onclick="app.changeModalWeight(' + p.step + ')">+</button></div></div>' +
                 (p.unitType === 'kg' ? '<div class="bg-orange-50 border border-orange-100 rounded-lg p-2 mt-3 text-[11px] text-orange-800">⚖️ Точный вес может отличаться на ±10%. Неизрасходованный резерв вернётся на карту автоматически.</div>' : '') +
                 '<button onclick="app.addToCartFromModal(\'' + p.id + '\')" class="btn-primary w-full mt-3 py-3 text-sm">Добавить в корзину</button>' +
             '</div>';
@@ -627,7 +589,6 @@ const app = {
         this.closeProductModal();
     },
 
-    // ===== КОРЗИНА =====
     addToCart(pid, weight) {
         const ex = DB.cart.find(i => i.productId === pid);
         if (ex) { ex.weight = addStep(ex.weight, weight); ex.quantity += 1; }
@@ -668,8 +629,7 @@ const app = {
             if (!p) return;
             const stall = DB.getStall(p.stallId);
             const t = calcItemTotal(p, item.weight);
-            sub += t;
-            if (p.unitType === 'kg') weightedSub += t;
+            sub += t; if (p.unitType === 'kg') weightedSub += t;
             const stockInfo = (p.stock !== null && p.stock !== undefined) ? '<div class="text-[10px] text-orange-600">Осталось: ' + formatWeight(p.stock, p.unitType, p.unitLabel) + '</div>' : '';
             const div = document.createElement('div');
             div.className = 'cart-row flex items-center gap-2';
@@ -736,7 +696,6 @@ const app = {
         this.showToast(added ? '🛒 Добавлено: ' + added : '⚠️ Не нашёл');
     },
 
-    // ===== ОПЛАТА =====
     processPayment() {
         if (DB.cart.length === 0) return;
         let sub = 0, weightedSub = 0;
@@ -772,7 +731,6 @@ const app = {
             '<button onclick="app.showScreen(\'screen-buyer\')" class="btn-primary w-full py-3 text-sm mt-3">Вернуться к покупкам</button>';
     },
 
-    // ===== СБОРЩИК =====
     renderPickerOrders() {
         const c = document.getElementById('picker-orders-list');
         if (!c) return;
@@ -835,7 +793,6 @@ const app = {
     },
     changeOrderStatus(oid, status) { DB.updateOrder(oid, { status }); this.showToast('✅ Статус обновлён'); this.renderPickerOrders(); },
 
-    // ===== ЛАВКА =====
     renderVendorStallSelector() {
         const s = document.getElementById('vendor-stall-selector');
         if (!s) return;
@@ -857,10 +814,7 @@ const app = {
         const legal = document.getElementById('stall-legal');
         if (legal) legal.textContent = (stall.legalName || '') + (stall.inn ? ' • ИНН ' + stall.inn : '');
         const r = document.getElementById('vendor-revenue');
-        if (r) {
-            const rev = DB.getVendorRevenue(stall.id);
-            r.textContent = (isNaN(rev) ? 0 : rev) + ' ₽';
-        }
+        if (r) { const rev = DB.getVendorRevenue(stall.id); r.textContent = (isNaN(rev) ? 0 : rev) + ' ₽'; }
         const active = DB.orders.filter(o => o.status !== 'delivered').filter(o => o.items.some(i => { const p = DB.getProduct(i.productId); return p && p.stallId === stall.id; })).length;
         const ao = document.getElementById('vendor-active-orders');
         if (ao) ao.textContent = active;
@@ -869,9 +823,7 @@ const app = {
     },
 
     renderStockControls(p) {
-        if (p.stock === null || p.stock === undefined) {
-            return '<div class="text-[10px] text-gray-400 italic">∞ Безлимит</div>';
-        }
+        if (p.stock === null || p.stock === undefined) return '<div class="text-[10px] text-gray-400 italic">∞ Безлимит</div>';
         const isLow = p.stock < p.step * 2;
         return '<div class="flex items-center gap-1 mt-0.5">' +
             '<span class="text-[10px] ' + (isLow ? 'text-orange-600 font-bold' : 'text-gray-600') + '">Остаток: ' + formatWeight(p.stock, p.unitType, p.unitLabel) + '</span>' +
@@ -904,7 +856,6 @@ const app = {
         const published = products.filter(p => p.status === 'published');
         const title = document.getElementById('vendor-products-title');
         if (title) title.textContent = 'Мои товары (' + products.length + ')';
-
         if (drafts.length > 0) {
             const draftHeader = document.createElement('div');
             draftHeader.className = 'bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 flex items-center justify-between';
@@ -961,50 +912,24 @@ const app = {
         this.editingImages = (p.images && p.images.length) ? [...p.images] : [];
         const currentPackaging = PACKAGING_OPTIONS.find(o => o.unitType === p.unitType && o.unitLabel === p.unitLabel && o.step === p.step);
         const currentPackagingValue = currentPackaging ? currentPackaging.value : 'kg-0.5';
-
         content.innerHTML =
-            '<div class="p-4">' +
-                '<div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Редактирование</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
-                '<div class="space-y-2">' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Название</label><input id="edit-prod-name" value="' + p.name + '" class="field-input"></div>' +
-                    '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Цена за единицу (₽)</label><input id="edit-prod-price" type="number" value="' + p.pricePerUnit + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">Фасовка / шаг</label><select id="edit-prod-packaging" class="field-select">' + PACKAGING_OPTIONS.map(o => '<option value="' + o.value + '" ' + (o.value === currentPackagingValue ? 'selected' : '') + '>' + o.label + '</option>').join('') + '</select></div></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Категория</label><select id="edit-prod-category" class="field-select">' + DB.categories.map(c => '<option value="' + c.id + '" ' + (p.categoryId === c.id ? 'selected' : '') + '>' + c.name + '</option>').join('') + '</select></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Эмодзи</label><input id="edit-prod-emoji" value="' + p.emoji + '" class="field-input"></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Описание</label><textarea id="edit-prod-desc" class="field-textarea" rows="2">' + (p.description || '') + '</textarea></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Остаток (кг/шт, пусто = безлимит)</label><input id="edit-prod-stock" type="number" step="0.1" value="' + (p.stock === null || p.stock === undefined ? '' : p.stock) + '" class="field-input" placeholder="например: 5.5"></div>' +
-                    '<div class="bg-gray-50 rounded-xl p-3">' +
-                        '<div class="flex items-center justify-between mb-2"><label class="text-[11px] text-gray-600 font-semibold">Фотогалерея (' + this.editingImages.length + ' фото)</label><label class="bg-brand-500 text-white text-[10px] font-bold px-2 py-1 rounded cursor-pointer hover:bg-brand-600">+ Добавить<input type="file" id="edit-prod-photos" accept="image/*" multiple class="hidden" onchange="app.addEditingImages(this)"></label></div>' +
-                        '<div id="editing-images-list" class="flex flex-wrap gap-2"></div>' +
-                    '</div>' +
-                    '<div class="bg-purple-50 rounded-xl p-3 border border-purple-100">' +
-                        '<div class="text-[11px] text-purple-900 font-bold mb-1">✨ Автозаполнение по ТР ТС 022/2011</div>' +
-                        '<div class="text-[10px] text-purple-700 mb-2">ИИ подставит КБЖУ, состав, срок годности, условия хранения и тип документа качества</div>' +
-                        '<button onclick="app.fillCardWithAI()" class="w-full bg-purple-600 text-white py-2 rounded-lg text-xs font-bold hover:bg-purple-700">✨ Заполнить КБЖУ и состав через ИИ</button>' +
-                    '</div>' +
-                    '<div class="bg-gray-50 rounded-xl p-3">' +
-                        '<div class="text-[11px] text-gray-700 font-bold mb-2">КБЖУ на 100 г</div>' +
-                        '<div class="grid grid-cols-4 gap-2">' +
-                            '<div><label class="text-[9px] text-gray-500">Белки</label><input id="edit-nutr-p" type="number" step="0.1" value="' + (p.nutrition ? p.nutrition.protein : 0) + '" class="field-input text-xs"></div>' +
-                            '<div><label class="text-[9px] text-gray-500">Жиры</label><input id="edit-nutr-f" type="number" step="0.1" value="' + (p.nutrition ? p.nutrition.fat : 0) + '" class="field-input text-xs"></div>' +
-                            '<div><label class="text-[9px] text-gray-500">Углеводы</label><input id="edit-nutr-c" type="number" step="0.1" value="' + (p.nutrition ? p.nutrition.carbs : 0) + '" class="field-input text-xs"></div>' +
-                            '<div><label class="text-[9px] text-gray-500">Ккал</label><input id="edit-nutr-k" type="number" step="1" value="' + (p.nutrition ? p.nutrition.calories : 0) + '" class="field-input text-xs"></div>' +
-                        '</div>' +
-                    '</div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Состав</label><textarea id="edit-prod-ingr" class="field-textarea" rows="2">' + (p.ingredients || '') + '</textarea></div>' +
-                    '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Срок годности</label><input id="edit-prod-shelf" value="' + (p.shelfLife || '') + '" class="field-input" placeholder="5 суток"></div><div><label class="text-[11px] text-gray-600 font-semibold">Условия хранения</label><input id="edit-prod-storage" value="' + (p.storageConditions || '') + '" class="field-input" placeholder="от 0°C до +4°C"></div></div>' +
-                    '<div class="bg-blue-50 rounded-xl p-3 border border-blue-100">' +
-                        '<div class="text-[11px] text-blue-900 font-bold mb-2">Документы качества (ТР ТС 022/2011)</div>' +
-                        '<div class="space-y-2">' +
-                            '<div><label class="text-[10px] text-gray-600">Тип документа</label><select id="edit-prod-doctype" class="field-select"><option value="">— Не указан —</option><option value="mercury" ' + (p.docType === 'mercury' ? 'selected' : '') + '>Ветсанэкспертиза рынка (ФГИС Меркурий)</option><option value="declaration" ' + (p.docType === 'declaration' ? 'selected' : '') + '>Декларация соответствия (реестр ФСА)</option></select></div>' +
-                            '<div id="decl-fields" class="space-y-2 ' + (p.docType === 'declaration' ? '' : 'hidden') + '"><div><label class="text-[10px] text-gray-600">Рег. номер декларации</label><input id="edit-prod-declnum" value="' + (p.declarationNumber || '') + '" class="field-input" placeholder="ЕАЭС N RU Д-RU..."></div><div><label class="text-[10px] text-gray-600">Ссылка на реестр ФСА</label><input id="edit-prod-decllink" value="' + (p.declarationLink || '') + '" class="field-input" placeholder="https://pub.fsa.gov.ru/pcs/request"></div></div>' +
-                        '</div>' +
-                    '</div>' +
-                    '<button onclick="app.saveEditProduct(\'' + p.id + '\')" class="btn-primary w-full py-2.5 text-sm">Сохранить</button>' +
-                '</div>' +
-            '</div>';
+            '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Редактирование</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2">' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Название</label><input id="edit-prod-name" value="' + p.name + '" class="field-input"></div>' +
+                '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Цена за единицу (₽)</label><input id="edit-prod-price" type="number" value="' + p.pricePerUnit + '" class="field-input"></div><div><label class="text-[11px] text-gray-600 font-semibold">Фасовка / шаг</label><select id="edit-prod-packaging" class="field-select">' + PACKAGING_OPTIONS.map(o => '<option value="' + o.value + '" ' + (o.value === currentPackagingValue ? 'selected' : '') + '>' + o.label + '</option>').join('') + '</select></div></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Категория</label><select id="edit-prod-category" class="field-select">' + DB.categories.map(c => '<option value="' + c.id + '" ' + (p.categoryId === c.id ? 'selected' : '') + '>' + c.name + '</option>').join('') + '</select></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Эмодзи</label><input id="edit-prod-emoji" value="' + p.emoji + '" class="field-input"></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Описание</label><textarea id="edit-prod-desc" class="field-textarea" rows="2">' + (p.description || '') + '</textarea></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Остаток (кг/шт, пусто = безлимит)</label><input id="edit-prod-stock" type="number" step="0.1" value="' + (p.stock === null || p.stock === undefined ? '' : p.stock) + '" class="field-input" placeholder="например: 5.5"></div>' +
+                '<div class="bg-gray-50 rounded-xl p-3"><div class="flex items-center justify-between mb-2"><label class="text-[11px] text-gray-600 font-semibold">Фотогалерея (' + this.editingImages.length + ' фото)</label><label class="bg-brand-500 text-white text-[10px] font-bold px-2 py-1 rounded cursor-pointer hover:bg-brand-600">+ Добавить<input type="file" id="edit-prod-photos" accept="image/*" multiple class="hidden" onchange="app.addEditingImages(this)"></label></div><div id="editing-images-list" class="flex flex-wrap gap-2"></div></div>' +
+                '<div class="bg-purple-50 rounded-xl p-3 border border-purple-100"><div class="text-[11px] text-purple-900 font-bold mb-1">✨ Автозаполнение по ТР ТС 022/2011</div><div class="text-[10px] text-purple-700 mb-2">ИИ подставит КБЖУ, состав, срок годности, условия хранения и тип документа качества</div><button onclick="app.fillCardWithAI()" class="w-full bg-purple-600 text-white py-2 rounded-lg text-xs font-bold hover:bg-purple-700">✨ Заполнить КБЖУ и состав через ИИ</button></div>' +
+                '<div class="bg-gray-50 rounded-xl p-3"><div class="text-[11px] text-gray-700 font-bold mb-2">КБЖУ на 100 г</div><div class="grid grid-cols-4 gap-2"><div><label class="text-[9px] text-gray-500">Белки</label><input id="edit-nutr-p" type="number" step="0.1" value="' + (p.nutrition ? p.nutrition.protein : 0) + '" class="field-input text-xs"></div><div><label class="text-[9px] text-gray-500">Жиры</label><input id="edit-nutr-f" type="number" step="0.1" value="' + (p.nutrition ? p.nutrition.fat : 0) + '" class="field-input text-xs"></div><div><label class="text-[9px] text-gray-500">Углеводы</label><input id="edit-nutr-c" type="number" step="0.1" value="' + (p.nutrition ? p.nutrition.carbs : 0) + '" class="field-input text-xs"></div><div><label class="text-[9px] text-gray-500">Ккал</label><input id="edit-nutr-k" type="number" step="1" value="' + (p.nutrition ? p.nutrition.calories : 0) + '" class="field-input text-xs"></div></div></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Состав</label><textarea id="edit-prod-ingr" class="field-textarea" rows="2">' + (p.ingredients || '') + '</textarea></div>' +
+                '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Срок годности</label><input id="edit-prod-shelf" value="' + (p.shelfLife || '') + '" class="field-input" placeholder="5 суток"></div><div><label class="text-[11px] text-gray-600 font-semibold">Условия хранения</label><input id="edit-prod-storage" value="' + (p.storageConditions || '') + '" class="field-input" placeholder="от 0°C до +4°C"></div></div>' +
+                '<div class="bg-blue-50 rounded-xl p-3 border border-blue-100"><div class="text-[11px] text-blue-900 font-bold mb-2">Документы качества (ТР ТС 022/2011)</div><div class="space-y-2"><div><label class="text-[10px] text-gray-600">Тип документа</label><select id="edit-prod-doctype" class="field-select"><option value="">— Не указан —</option><option value="mercury" ' + (p.docType === 'mercury' ? 'selected' : '') + '>Ветсанэкспертиза рынка (ФГИС Меркурий)</option><option value="declaration" ' + (p.docType === 'declaration' ? 'selected' : '') + '>Декларация соответствия (реестр ФСА)</option></select></div><div id="decl-fields" class="space-y-2 ' + (p.docType === 'declaration' ? '' : 'hidden') + '"><div><label class="text-[10px] text-gray-600">Рег. номер декларации</label><input id="edit-prod-declnum" value="' + (p.declarationNumber || '') + '" class="field-input" placeholder="ЕАЭС N RU Д-RU..."></div><div><label class="text-[10px] text-gray-600">Ссылка на реестр ФСА</label><input id="edit-prod-decllink" value="' + (p.declarationLink || '') + '" class="field-input" placeholder="https://pub.fsa.gov.ru/pcs/request"></div></div></div></div>' +
+                '<button onclick="app.saveEditProduct(\'' + p.id + '\')" class="btn-primary w-full py-2.5 text-sm">Сохранить</button>' +
+            '</div></div>';
         modal.classList.remove('hidden'); modal.classList.add('flex');
         this.renderEditingImages();
-
         const doctypeSelect = document.getElementById('edit-prod-doctype');
         if (doctypeSelect) {
             doctypeSelect.onchange = () => {
@@ -1021,16 +946,13 @@ const app = {
         const list = document.getElementById('editing-images-list');
         if (!list) return;
         list.innerHTML = '';
-        if (this.editingImages.length === 0) {
-            list.innerHTML = '<div class="text-[10px] text-gray-400 italic">Фото не добавлены</div>';
-            return;
-        }
+        if (this.editingImages.length === 0) { list.innerHTML = '<div class="text-[10px] text-gray-400 italic">Фото не добавлены</div>'; return; }
         this.editingImages.forEach((img, idx) => {
             const wrap = document.createElement('div');
             wrap.className = 'relative w-20 h-20';
             wrap.innerHTML =
                 '<img src="' + img + '" class="w-full h-full object-cover rounded-lg border-2 ' + (idx === 0 ? 'border-brand-500' : 'border-gray-200') + '">' +
-                (idx > 0 ? '<button onclick="app.setMainImage(' + idx + ')" class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full text-[10px] shadow" title="Сделать главной">⭐</button>' : '<div class="absolute top-0.5 left-0.5 w-5 h-5 bg-brand-500 rounded-full text-white text-[10px] flex items-center justify-center shadow">★</div>') +
+                (idx > 0 ? '<button onclick="app.setMainImage(' + idx + ')" class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full text-[10px] shadow">⭐</button>' : '<div class="absolute top-0.5 left-0.5 w-5 h-5 bg-brand-500 rounded-full text-white text-[10px] flex items-center justify-center shadow">★</div>') +
                 '<button onclick="app.removeEditingImage(' + idx + ')" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs shadow hover:bg-red-600">×</button>';
             list.appendChild(wrap);
         });
@@ -1043,14 +965,12 @@ const app = {
         this.renderEditingImages();
         input.value = '';
     },
-
     setMainImage(idx) {
         if (idx <= 0 || idx >= this.editingImages.length) return;
         const img = this.editingImages.splice(idx, 1)[0];
         this.editingImages.unshift(img);
         this.renderEditingImages();
     },
-
     removeEditingImage(idx) {
         this.editingImages.splice(idx, 1);
         this.renderEditingImages();
@@ -1074,10 +994,7 @@ const app = {
         const storage = document.getElementById('edit-prod-storage'); if (storage && result.storageConditions) storage.value = result.storageConditions;
         const desc = document.getElementById('edit-prod-desc'); if (desc && result.description) desc.value = result.description;
         const doctype = document.getElementById('edit-prod-doctype');
-        if (doctype && result.docType) {
-            doctype.value = result.docType;
-            doctype.onchange();
-        }
+        if (doctype && result.docType) { doctype.value = result.docType; doctype.onchange(); }
         this.showToast('✅ КБЖУ, состав и документы заполнены ИИ');
     },
 
@@ -1086,9 +1003,7 @@ const app = {
         const updates = {
             name: document.getElementById('edit-prod-name').value.trim(),
             pricePerUnit: parseFloat(document.getElementById('edit-prod-price').value),
-            unitType: packaging.unitType,
-            unitLabel: packaging.unitLabel,
-            step: packaging.step,
+            unitType: packaging.unitType, unitLabel: packaging.unitLabel, step: packaging.step,
             categoryId: document.getElementById('edit-prod-category').value,
             emoji: document.getElementById('edit-prod-emoji').value || '📦',
             description: document.getElementById('edit-prod-desc').value,
@@ -1116,46 +1031,22 @@ const app = {
         const content = document.getElementById('product-modal-content');
         this.editingImages = [];
         content.innerHTML =
-            '<div class="p-4">' +
-                '<div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Новый товар</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
-                '<div class="space-y-2">' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Название</label><input id="new-prod-name" class="field-input" placeholder="Например: Сыр домашний"></div>' +
-                    '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Цена за единицу (₽)</label><input id="new-prod-price" type="number" class="field-input" placeholder="500"></div><div><label class="text-[11px] text-gray-600 font-semibold">Фасовка / шаг</label><select id="new-prod-packaging" class="field-select">' + PACKAGING_OPTIONS.map(o => '<option value="' + o.value + '">' + o.label + '</option>').join('') + '</select></div></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Категория</label><select id="new-prod-category" class="field-select">' + DB.categories.map(c => '<option value="' + c.id + '">' + c.name + '</option>').join('') + '</select></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Эмодзи</label><input id="new-prod-emoji" class="field-input" placeholder="🧀" value="📦"></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Описание</label><textarea id="new-prod-desc" class="field-textarea" rows="2"></textarea></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Остаток (кг/шт, пусто = безлимит)</label><input id="new-prod-stock" type="number" step="0.1" class="field-input" placeholder="например: 5.5"></div>' +
-                    '<div class="bg-gray-50 rounded-xl p-3">' +
-                        '<div class="flex items-center justify-between mb-2"><label class="text-[11px] text-gray-600 font-semibold">Фотогалерея (до 5 фото)</label><label class="bg-brand-500 text-white text-[10px] font-bold px-2 py-1 rounded cursor-pointer hover:bg-brand-600">+ Добавить<input type="file" id="new-prod-photos" accept="image/*" multiple class="hidden" onchange="app.addNewImages(this)"></label></div>' +
-                        '<div id="new-images-list" class="flex flex-wrap gap-2"><div class="text-[10px] text-gray-400 italic">Фото не добавлены</div></div>' +
-                    '</div>' +
-                    '<div class="bg-purple-50 rounded-xl p-3 border border-purple-100">' +
-                        '<div class="text-[11px] text-purple-900 font-bold mb-1">✨ Автозаполнение по ТР ТС 022/2011</div>' +
-                        '<button onclick="app.fillNewCardWithAI()" class="w-full bg-purple-600 text-white py-2 rounded-lg text-xs font-bold hover:bg-purple-700">✨ Заполнить КБЖУ и состав через ИИ</button>' +
-                    '</div>' +
-                    '<div class="bg-gray-50 rounded-xl p-3">' +
-                        '<div class="text-[11px] text-gray-700 font-bold mb-2">КБЖУ на 100 г</div>' +
-                        '<div class="grid grid-cols-4 gap-2">' +
-                            '<div><label class="text-[9px] text-gray-500">Белки</label><input id="new-nutr-p" type="number" step="0.1" value="0" class="field-input text-xs"></div>' +
-                            '<div><label class="text-[9px] text-gray-500">Жиры</label><input id="new-nutr-f" type="number" step="0.1" value="0" class="field-input text-xs"></div>' +
-                            '<div><label class="text-[9px] text-gray-500">Углеводы</label><input id="new-nutr-c" type="number" step="0.1" value="0" class="field-input text-xs"></div>' +
-                            '<div><label class="text-[9px] text-gray-500">Ккал</label><input id="new-nutr-k" type="number" step="1" value="0" class="field-input text-xs"></div>' +
-                        '</div>' +
-                    '</div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Состав</label><textarea id="new-prod-ingr" class="field-textarea" rows="2"></textarea></div>' +
-                    '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Срок годности</label><input id="new-prod-shelf" class="field-input" placeholder="5 суток"></div><div><label class="text-[11px] text-gray-600 font-semibold">Условия хранения</label><input id="new-prod-storage" class="field-input" placeholder="от 0°C до +4°C"></div></div>' +
-                    '<div class="bg-blue-50 rounded-xl p-3 border border-blue-100">' +
-                        '<div class="text-[11px] text-blue-900 font-bold mb-2">Документы качества (ТР ТС 022/2011)</div>' +
-                        '<div class="space-y-2">' +
-                            '<div><label class="text-[10px] text-gray-600">Тип документа</label><select id="new-prod-doctype" class="field-select"><option value="">— Не указан —</option><option value="mercury">Ветсанэкспертиза рынка (ФГИС Меркурий)</option><option value="declaration">Декларация соответствия (реестр ФСА)</option></select></div>' +
-                            '<div id="new-decl-fields" class="space-y-2 hidden"><div><label class="text-[10px] text-gray-600">Рег. номер декларации</label><input id="new-prod-declnum" class="field-input" placeholder="ЕАЭС N RU Д-RU..."></div><div><label class="text-[10px] text-gray-600">Ссылка на реестр ФСА</label><input id="new-prod-decllink" class="field-input" placeholder="https://pub.fsa.gov.ru/pcs/request"></div></div>' +
-                        '</div>' +
-                    '</div>' +
-                    '<button onclick="app.saveNewProduct()" class="btn-primary w-full py-2.5 text-sm">Добавить товар</button>' +
-                '</div>' +
-            '</div>';
+            '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Новый товар</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2">' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Название</label><input id="new-prod-name" class="field-input" placeholder="Например: Сыр домашний"></div>' +
+                '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Цена за единицу (₽)</label><input id="new-prod-price" type="number" class="field-input" placeholder="500"></div><div><label class="text-[11px] text-gray-600 font-semibold">Фасовка / шаг</label><select id="new-prod-packaging" class="field-select">' + PACKAGING_OPTIONS.map(o => '<option value="' + o.value + '">' + o.label + '</option>').join('') + '</select></div></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Категория</label><select id="new-prod-category" class="field-select">' + DB.categories.map(c => '<option value="' + c.id + '">' + c.name + '</option>').join('') + '</select></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Эмодзи</label><input id="new-prod-emoji" class="field-input" placeholder="🧀" value="📦"></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Описание</label><textarea id="new-prod-desc" class="field-textarea" rows="2"></textarea></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Остаток (кг/шт, пусто = безлимит)</label><input id="new-prod-stock" type="number" step="0.1" class="field-input" placeholder="например: 5.5"></div>' +
+                '<div class="bg-gray-50 rounded-xl p-3"><div class="flex items-center justify-between mb-2"><label class="text-[11px] text-gray-600 font-semibold">Фотогалерея (до 5 фото)</label><label class="bg-brand-500 text-white text-[10px] font-bold px-2 py-1 rounded cursor-pointer hover:bg-brand-600">+ Добавить<input type="file" id="new-prod-photos" accept="image/*" multiple class="hidden" onchange="app.addNewImages(this)"></label></div><div id="new-images-list" class="flex flex-wrap gap-2"><div class="text-[10px] text-gray-400 italic">Фото не добавлены</div></div></div>' +
+                '<div class="bg-purple-50 rounded-xl p-3 border border-purple-100"><div class="text-[11px] text-purple-900 font-bold mb-1">✨ Автозаполнение по ТР ТС 022/2011</div><button onclick="app.fillNewCardWithAI()" class="w-full bg-purple-600 text-white py-2 rounded-lg text-xs font-bold hover:bg-purple-700">✨ Заполнить КБЖУ и состав через ИИ</button></div>' +
+                '<div class="bg-gray-50 rounded-xl p-3"><div class="text-[11px] text-gray-700 font-bold mb-2">КБЖУ на 100 г</div><div class="grid grid-cols-4 gap-2"><div><label class="text-[9px] text-gray-500">Белки</label><input id="new-nutr-p" type="number" step="0.1" value="0" class="field-input text-xs"></div><div><label class="text-[9px] text-gray-500">Жиры</label><input id="new-nutr-f" type="number" step="0.1" value="0" class="field-input text-xs"></div><div><label class="text-[9px] text-gray-500">Углеводы</label><input id="new-nutr-c" type="number" step="0.1" value="0" class="field-input text-xs"></div><div><label class="text-[9px] text-gray-500">Ккал</label><input id="new-nutr-k" type="number" step="1" value="0" class="field-input text-xs"></div></div></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Состав</label><textarea id="new-prod-ingr" class="field-textarea" rows="2"></textarea></div>' +
+                '<div class="grid grid-cols-2 gap-2"><div><label class="text-[11px] text-gray-600 font-semibold">Срок годности</label><input id="new-prod-shelf" class="field-input" placeholder="5 суток"></div><div><label class="text-[11px] text-gray-600 font-semibold">Условия хранения</label><input id="new-prod-storage" class="field-input" placeholder="от 0°C до +4°C"></div></div>' +
+                '<div class="bg-blue-50 rounded-xl p-3 border border-blue-100"><div class="text-[11px] text-blue-900 font-bold mb-2">Документы качества (ТР ТС 022/2011)</div><div class="space-y-2"><div><label class="text-[10px] text-gray-600">Тип документа</label><select id="new-prod-doctype" class="field-select"><option value="">— Не указан —</option><option value="mercury">Ветсанэкспертиза рынка (ФГИС Меркурий)</option><option value="declaration">Декларация соответствия (реестр ФСА)</option></select></div><div id="new-decl-fields" class="space-y-2 hidden"><div><label class="text-[10px] text-gray-600">Рег. номер декларации</label><input id="new-prod-declnum" class="field-input" placeholder="ЕАЭС N RU Д-RU..."></div><div><label class="text-[10px] text-gray-600">Ссылка на реестр ФСА</label><input id="new-prod-decllink" class="field-input" placeholder="https://pub.fsa.gov.ru/pcs/request"></div></div></div></div>' +
+                '<button onclick="app.saveNewProduct()" class="btn-primary w-full py-2.5 text-sm">Добавить товар</button>' +
+            '</div></div>';
         modal.classList.remove('hidden'); modal.classList.add('flex');
-
         const doctypeSelect = document.getElementById('new-prod-doctype');
         if (doctypeSelect) {
             doctypeSelect.onchange = () => {
@@ -1172,19 +1063,7 @@ const app = {
         if (!input.files || !input.files.length) return;
         const newImages = await compressImages(Array.from(input.files));
         this.editingImages = this.editingImages.concat(newImages).slice(0, 5);
-        const list = document.getElementById('new-images-list');
-        if (list) {
-            list.innerHTML = '';
-            this.editingImages.forEach((img, idx) => {
-                const wrap = document.createElement('div');
-                wrap.className = 'relative w-20 h-20';
-                wrap.innerHTML =
-                    '<img src="' + img + '" class="w-full h-full object-cover rounded-lg border-2 ' + (idx === 0 ? 'border-brand-500' : 'border-gray-200') + '">' +
-                    (idx > 0 ? '<button onclick="app.setNewMainImage(' + idx + ')" class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full text-[10px] shadow">⭐</button>' : '<div class="absolute top-0.5 left-0.5 w-5 h-5 bg-brand-500 rounded-full text-white text-[10px] flex items-center justify-center shadow">★</div>') +
-                    '<button onclick="app.removeNewImage(' + idx + ')" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs shadow">×</button>';
-                list.appendChild(wrap);
-            });
-        }
+        this.refreshNewImagesList();
         input.value = '';
     },
     setNewMainImage(idx) {
@@ -1201,10 +1080,7 @@ const app = {
         const list = document.getElementById('new-images-list');
         if (!list) return;
         list.innerHTML = '';
-        if (this.editingImages.length === 0) {
-            list.innerHTML = '<div class="text-[10px] text-gray-400 italic">Фото не добавлены</div>';
-            return;
-        }
+        if (this.editingImages.length === 0) { list.innerHTML = '<div class="text-[10px] text-gray-400 italic">Фото не добавлены</div>'; return; }
         this.editingImages.forEach((img, i) => {
             const wrap = document.createElement('div');
             wrap.className = 'relative w-20 h-20';
@@ -1234,10 +1110,7 @@ const app = {
         const storage = document.getElementById('new-prod-storage'); if (storage && result.storageConditions) storage.value = result.storageConditions;
         const desc = document.getElementById('new-prod-desc'); if (desc && result.description) desc.value = result.description;
         const doctype = document.getElementById('new-prod-doctype');
-        if (doctype && result.docType) {
-            doctype.value = result.docType;
-            doctype.onchange();
-        }
+        if (doctype && result.docType) { doctype.value = result.docType; doctype.onchange(); }
         this.showToast('✅ КБЖУ, состав и документы заполнены ИИ');
     },
 
@@ -1253,19 +1126,11 @@ const app = {
         if (!name || isNaN(pricePerUnit)) { this.showToast('⚠️ Заполните название и цену'); return; }
         const stall = DB.getStall(DB.currentVendorStallId);
         DB.addProduct({
-            stallId: DB.currentVendorStallId,
-            categoryId,
-            name,
-            pricePerUnit,
-            unitType: packaging.unitType,
-            unitLabel: packaging.unitLabel,
-            step: packaging.step,
-            emoji,
-            images: [...this.editingImages],
-            stock,
+            stallId: DB.currentVendorStallId, categoryId, name, pricePerUnit,
+            unitType: packaging.unitType, unitLabel: packaging.unitLabel, step: packaging.step,
+            emoji, images: [...this.editingImages], stock,
             description: description || this.generateAutoDescription(name, categoryId),
-            inStock: true,
-            status: 'draft',
+            inStock: true, status: 'draft',
             nutrition: {
                 protein: parseFloat(document.getElementById('new-nutr-p').value) || 0,
                 fat: parseFloat(document.getElementById('new-nutr-f').value) || 0,
@@ -1278,8 +1143,7 @@ const app = {
             docType: document.getElementById('new-prod-doctype').value || null,
             declarationNumber: document.getElementById('new-prod-declnum') ? document.getElementById('new-prod-declnum').value : '',
             declarationLink: document.getElementById('new-prod-decllink') ? document.getElementById('new-prod-decllink').value : '',
-            brand: stall ? stall.name : '',
-            country: 'Россия',
+            brand: stall ? stall.name : '', country: 'Россия',
             productType: DB.getCategory(categoryId) ? DB.getCategory(categoryId).name : ''
         });
         this.closeProductModal(); this.renderVendorProducts(); this.showToast('✅ Товар добавлен (на модерации)');
@@ -1295,23 +1159,13 @@ const app = {
         const modal = document.getElementById('product-modal');
         const content = document.getElementById('product-modal-content');
         content.innerHTML =
-            '<div class="p-4">' +
-                '<div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Настроить лавку</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div>' +
-                '<div class="space-y-2">' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Название</label><input id="stall-set-name" value="' + stall.name + '" class="field-input"></div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Описание</label><textarea id="stall-set-desc" class="field-textarea" rows="3">' + (stall.description || '') + '</textarea></div>' +
-                    '<div class="bg-blue-50 rounded-xl p-3 border border-blue-100">' +
-                        '<div class="text-[11px] text-blue-900 font-bold mb-2">Юридические реквизиты (289-ФЗ)</div>' +
-                        '<div class="space-y-2">' +
-                            '<div><label class="text-[10px] text-gray-600">Юр. название (ИП/КФХ/ООО)</label><input id="stall-set-legal" value="' + (stall.legalName || '') + '" class="field-input" placeholder="ИП Ахметов Р.И."></div>' +
-                            '<div><label class="text-[10px] text-gray-600">ИНН</label><input id="stall-set-inn" value="' + (stall.inn || '') + '" class="field-input" placeholder="12 или 10 цифр"></div>' +
-                            '<div><label class="text-[10px] text-gray-600">Торговое место на рынке</label><input id="stall-set-trade" value="' + (stall.tradePlace || '') + '" class="field-input" placeholder="Место №4, ряд Б"></div>' +
-                        '</div>' +
-                    '</div>' +
-                    '<div><label class="text-[11px] text-gray-600 font-semibold">Фото прилавка</label><input id="stall-set-photo" type="file" accept="image/*" class="field-input"></div>' +
-                    '<button onclick="app.saveStallSettings()" class="btn-primary w-full py-2.5 text-sm">Сохранить</button>' +
-                '</div>' +
-            '</div>';
+            '<div class="p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-extrabold text-base">Настроить лавку</h3><button onclick="app.closeProductModal()" class="text-gray-400 text-2xl">×</button></div><div class="space-y-2">' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Название</label><input id="stall-set-name" value="' + stall.name + '" class="field-input"></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Описание</label><textarea id="stall-set-desc" class="field-textarea" rows="3">' + (stall.description || '') + '</textarea></div>' +
+                '<div class="bg-blue-50 rounded-xl p-3 border border-blue-100"><div class="text-[11px] text-blue-900 font-bold mb-2">Юридические реквизиты (289-ФЗ)</div><div class="space-y-2"><div><label class="text-[10px] text-gray-600">Юр. название (ИП/КФХ/ООО)</label><input id="stall-set-legal" value="' + (stall.legalName || '') + '" class="field-input" placeholder="ИП Ахметов Р.И."></div><div><label class="text-[10px] text-gray-600">ИНН</label><input id="stall-set-inn" value="' + (stall.inn || '') + '" class="field-input" placeholder="12 или 10 цифр"></div><div><label class="text-[10px] text-gray-600">Торговое место на рынке</label><input id="stall-set-trade" value="' + (stall.tradePlace || '') + '" class="field-input" placeholder="Место №4, ряд Б"></div></div></div>' +
+                '<div><label class="text-[11px] text-gray-600 font-semibold">Фото прилавка</label><input id="stall-set-photo" type="file" accept="image/*" class="field-input"></div>' +
+                '<button onclick="app.saveStallSettings()" class="btn-primary w-full py-2.5 text-sm">Сохранить</button>' +
+            '</div></div>';
         modal.classList.remove('hidden'); modal.classList.add('flex');
     },
     async saveStallSettings() {
@@ -1332,7 +1186,6 @@ const app = {
 
     showVendorOrders() { this.showScreen('screen-picker'); },
 
-    // ===== ИИ-ЧАТ ЛАВКИ =====
     renderChat() {
         const c = document.getElementById('chat-history');
         if (!c) return;
@@ -1399,17 +1252,12 @@ const app = {
         this.aiBusy = true;
         try {
             const res = await fetch(AI_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-            if (!res.ok) {
-                const errText = await res.text();
-                throw new Error('Сервер ИИ недоступен (' + res.status + ')');
-            }
+            if (!res.ok) { const errText = await res.text(); throw new Error('Сервер ИИ недоступен (' + res.status + ')'); }
             const data = await res.json();
             if (!data.ok) throw new Error(data.error || 'Ошибка ИИ');
             return data.parsed;
-        } catch (e) {
-            console.warn('ИИ недоступен:', e.message);
-            return null;
-        } finally { this.aiBusy = false; }
+        } catch (e) { console.warn('ИИ недоступен:', e.message); return null; }
+        finally { this.aiBusy = false; }
     },
 
     async handleVendorPhotoUpload(input) {
@@ -1469,18 +1317,14 @@ const app = {
         const stallId = DB.currentVendorStallId;
         const stall = DB.getStall(stallId);
         actions.forEach(a => {
-            const match = (name) => {
-                const n = cleanName(name);
-                return DB.products.find(p => p.stallId === stallId && cleanName(p.name).includes(n));
-            };
+            const match = (name) => { const n = cleanName(name); return DB.products.find(p => p.stallId === stallId && cleanName(p.name).includes(n)); };
             if (a.type === 'price') { const p = match(a.name); if (p) DB.updateProduct(p.id, { pricePerUnit: a.value }); }
             if (a.type === 'hide') { const p = match(a.name); if (p) DB.updateProduct(p.id, { inStock: false }); }
             if (a.type === 'stock') { const p = match(a.name); if (p) DB.updateProduct(p.id, { inStock: true }); }
             if (a.type === 'add') {
                 const existing = match(a.name);
-                if (existing) {
-                    DB.updateProduct(existing.id, { pricePerUnit: a.price, inStock: true });
-                } else {
+                if (existing) { DB.updateProduct(existing.id, { pricePerUnit: a.price, inStock: true }); }
+                else {
                     const packaging = this.detectPackaging(a);
                     DB.addProduct({
                         stallId, categoryId: a.category || 'meat', name: a.name, pricePerUnit: a.price,
@@ -1503,14 +1347,8 @@ const app = {
 
     detectPackaging(a) {
         if (a.unitType === 'pcs') return { unitType: 'pcs', unitLabel: a.unitLabel || 'шт', step: 1 };
-        if (a.unitType === 'kg') {
-            const cat = a.category;
-            if (cat === 'dairy' || cat === 'honey') return { unitType: 'kg', unitLabel: 'кг', step: 0.2 };
-            return { unitType: 'kg', unitLabel: 'кг', step: 0.5 };
-        }
-        if (a.unit && ['шт', 'пучок', 'уп', 'бан', 'бут', 'л', 'дес'].includes(a.unit)) {
-            return { unitType: 'pcs', unitLabel: a.unit, step: 1 };
-        }
+        if (a.unitType === 'kg') { const cat = a.category; if (cat === 'dairy' || cat === 'honey') return { unitType: 'kg', unitLabel: 'кг', step: 0.2 }; return { unitType: 'kg', unitLabel: 'кг', step: 0.5 }; }
+        if (a.unit && ['шт', 'пучок', 'уп', 'бан', 'бут', 'л', 'дес'].includes(a.unit)) return { unitType: 'pcs', unitLabel: a.unit, step: 1 };
         const cat = a.category;
         if (cat === 'dairy' || cat === 'honey') return { unitType: 'kg', unitLabel: 'кг', step: 0.2 };
         return { unitType: 'kg', unitLabel: 'кг', step: 0.5 };
@@ -1524,14 +1362,7 @@ const app = {
             const existing = DB.products.find(pr => pr.stallId === stallId && pr.name.toLowerCase().includes(p.name.toLowerCase()));
             const packaging = this.detectPackaging(p);
             if (existing) {
-                DB.updateProduct(existing.id, {
-                    pricePerUnit: p.price, inStock: true,
-                    unitType: packaging.unitType, unitLabel: packaging.unitLabel, step: packaging.step,
-                    description: p.description || existing.description,
-                    emoji: p.emoji || existing.emoji,
-                    categoryId: p.category || existing.categoryId,
-                    docType: p.docType || existing.docType
-                });
+                DB.updateProduct(existing.id, { pricePerUnit: p.price, inStock: true, unitType: packaging.unitType, unitLabel: packaging.unitLabel, step: packaging.step, description: p.description || existing.description, emoji: p.emoji || existing.emoji, categoryId: p.category || existing.categoryId, docType: p.docType || existing.docType });
                 updated++;
             } else {
                 DB.addProduct({
@@ -1553,7 +1384,6 @@ const app = {
         this.showToast('✅ Создано: ' + created + ', обновлено: ' + updated);
     },
 
-    // ===== АДМИН =====
     renderAdmin() {
         const stats = DB.getAdminStats();
         const g = document.getElementById('admin-gmv'); if (g) g.textContent = stats.gmv + ' ₽';
