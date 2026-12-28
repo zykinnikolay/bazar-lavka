@@ -126,25 +126,38 @@ const app = {
         }
     },
 
-    doLogin() {
-        const phone = document.getElementById('login-phone').value.trim();
-        const role = document.getElementById('login-role').value;
-        if (!phone) { this.showToast('⚠️ Введите телефон'); return; }
+   doLogin() {
+    const phone = document.getElementById('login-phone').value.trim();
+    const role = document.getElementById('login-role').value;
+    if (!phone) { this.showToast('⚠️ Введите телефон'); return; }
 
-        if (role === 'vendor') {
-            const login = document.getElementById('login-vendor-login').value.trim();
-            const pin = document.getElementById('login-vendor-pin').value.trim();
-            const stall = DB.stalls.find(s => s.login === login && s.pin === pin);
-            if (!stall) { this.showToast('⚠️ Неверный логин или PIN'); return; }
-            DB.currentVendorStallId = stall.id;
-            DB.save(DB_KEYS.CURRENT_VENDOR, stall.id);
-            DB.login(phone, 'vendor');
+    if (role === 'vendor') {
+        const login = document.getElementById('login-vendor-login').value.trim();
+        const pin = document.getElementById('login-vendor-pin').value.trim();
+        const stall = DB.stalls.find(s => s.login === login && s.pin === pin);
+        if (!stall) { this.showToast('⚠️ Неверный логин или PIN'); return; }
+        
+        DB.currentVendorStallId = stall.id;
+        DB.save(DB_KEYS.CURRENT_VENDOR, stall.id);
+        
+        let user = DB.findUserByPhone(phone);
+        if (!user) {
+            user = DB.addUser({ phone, name: stall.owner, role: 'vendor', stallId: stall.id });
         } else {
-            DB.login(phone, role);
+            user.role = 'vendor';
+            user.stallId = stall.id;
+            user.name = stall.owner;
+            DB.save(DB_KEYS.USERS, DB.users);
         }
-        this.showMainApp();
-        this.showToast('✅ Добро пожаловать, ' + DB.getCurrentUser().name + '!');
-    },
+        DB.currentUser = user;
+        DB.save(DB_KEYS.CURRENT_USER, user);
+    } else {
+        DB.login(phone, role);
+    }
+    
+    this.showMainApp();
+    this.showToast('✅ Добро пожаловать, ' + DB.getCurrentUser().name + '!');
+},
 
     doLogout() {
         DB.logout();
