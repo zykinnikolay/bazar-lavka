@@ -24,34 +24,15 @@
                     <h1 class="text-3xl font-extrabold text-gray-900">БазарЛавка</h1>
                     <p class="text-sm text-gray-500 mt-2">Свежие продукты с фермерских рынков</p>
                 </div>
-
                 <div class="space-y-3">
-                    <div>
-                        <label class="text-xs text-gray-600 font-semibold">Телефон</label>
-                        <input id="login-phone" type="tel" placeholder="+7 (___) ___-__-__" class="field-input mt-1" value="+7 (999) 000-00-01">
-                    </div>
-                    <div>
-                        <label class="text-xs text-gray-600 font-semibold">Кто вы?</label>
-                        <select id="login-role" class="field-select mt-1">
-                            <option value="customer">🛒 Покупатель</option>
-                            <option value="picker">📦 Сборщик</option>
-                            <option value="vendor">🧑‍🌾 Продавец (лавка)</option>
-                            <option value="admin">⚙️ Администратор</option>
-                        </select>
-                    </div>
+                    <div><label class="text-xs text-gray-600 font-semibold">Телефон</label><input id="login-phone" type="tel" placeholder="+7 (___) ___-__-__" class="field-input mt-1" value="+7 (999) 000-00-01"></div>
+                    <div><label class="text-xs text-gray-600 font-semibold">Кто вы?</label><select id="login-role" class="field-select mt-1"><option value="customer">🛒 Покупатель</option><option value="picker">📦 Сборщик</option><option value="vendor">🧑‍🌾 Продавец (лавка)</option><option value="admin">⚙️ Администратор</option></select></div>
                     <div id="vendor-login-fields" class="hidden space-y-2">
-                        <div>
-                            <label class="text-xs text-gray-600 font-semibold">Логин лавки</label>
-                            <input id="login-vendor-login" type="text" placeholder="rustam" class="field-input mt-1">
-                        </div>
-                        <div>
-                            <label class="text-xs text-gray-600 font-semibold">PIN-код (4 цифры)</label>
-                            <input id="login-vendor-pin" type="password" maxlength="4" placeholder="1234" class="field-input mt-1">
-                        </div>
+                        <div><label class="text-xs text-gray-600 font-semibold">Логин лавки</label><input id="login-vendor-login" type="text" placeholder="rustam" class="field-input mt-1"></div>
+                        <div><label class="text-xs text-gray-600 font-semibold">PIN-код (4 цифры)</label><input id="login-vendor-pin" type="password" maxlength="4" placeholder="1234" class="field-input mt-1"></div>
                     </div>
                     <button onclick="app.doLogin()" class="btn-primary w-full py-3 text-sm font-bold">Войти</button>
                 </div>
-
                 <div class="mt-6 pt-4 border-t border-gray-200">
                     <div class="text-[10px] text-gray-400 text-center mb-2">Тестовые аккаунты:</div>
                     <div class="text-[10px] text-gray-500 space-y-1">
@@ -64,7 +45,7 @@
             </div>
         </div>
 
-        <!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ (скрыто до входа) -->
+        <!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ -->
         <div id="main-app" class="hidden">
 
             <!-- ДЕСКТОП-ШАПКА -->
@@ -87,10 +68,11 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button onclick="app.showScreen('screen-buyer')" class="nav-tab px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-buyer">🏪 Витрина</button>
-                            <button onclick="app.showScreen('screen-picker')" class="nav-tab px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-picker">📦 Сборка</button>
-                            <button onclick="app.showScreen('screen-vendor')" class="nav-tab px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-vendor">🧑‍🌾 Лавка</button>
-                            <button onclick="app.showScreen('screen-admin')" class="nav-tab px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-admin">⚙️ Админ</button>
+                            <button onclick="app.showScreen('screen-buyer')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-buyer">🏪 Витрина</button>
+                            <button onclick="app.showScreen('screen-picker')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-picker">📦 Сборка</button>
+                            <button onclick="app.showScreen('screen-vendor')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-vendor">🧑‍🌾 Лавка</button>
+                            <button onclick="app.showScreen('screen-admin')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-admin">⚙️ Админ</button>
+                            <button onclick="app.showScreen('screen-editor')" class="nav-tab px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100" data-screen="screen-editor">✏️ Редактор</button>
                         </div>
                         <div class="flex items-center gap-2">
                             <button onclick="app.showScreen('screen-cart')" class="relative w-12 h-12 rounded-xl bg-brand-50 flex items-center justify-center text-brand-700 hover:bg-brand-100 transition">
@@ -135,11 +117,7 @@
                 <div id="screen-buyer" class="screen active">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                         <div class="promo-banner relative overflow-hidden rounded-2xl p-6 text-white">
-                            <div class="relative z-10">
-                                <div class="text-xs font-semibold uppercase tracking-wider opacity-90">Фермерский привоз сегодня</div>
-                                <div class="text-2xl font-extrabold leading-tight mt-2">Бесплатная доставка<br>от 3 500 ₽</div>
-                                <button class="mt-4 bg-white text-brand-700 text-sm font-bold px-4 py-2 rounded-lg shadow-sm">Смотреть акции</button>
-                            </div>
+                            <div class="relative z-10"><div class="text-xs font-semibold uppercase tracking-wider opacity-90">Фермерский привоз сегодня</div><div class="text-2xl font-extrabold leading-tight mt-2">Бесплатная доставка<br>от 3 500 ₽</div><button class="mt-4 bg-white text-brand-700 text-sm font-bold px-4 py-2 rounded-lg shadow-sm">Смотреть акции</button></div>
                             <div class="absolute -right-4 -bottom-4 text-8xl opacity-30">🥬🍅🧀</div>
                         </div>
                         <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
@@ -169,10 +147,7 @@
                 </div>
 
                 <!-- СБОРЩИК -->
-                <div id="screen-picker" class="screen hidden">
-                    <h2 class="text-2xl font-extrabold text-gray-900 mb-4">Заказы на сборку</h2>
-                    <div id="picker-orders-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-                </div>
+                <div id="screen-picker" class="screen hidden"><h2 class="text-2xl font-extrabold text-gray-900 mb-4">Заказы на сборку</h2><div id="picker-orders-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div></div>
 
                 <!-- ЛАВКА -->
                 <div id="screen-vendor" class="screen hidden">
@@ -183,11 +158,7 @@
                                     <div id="stall-avatar" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-100 to-brand-200 flex items-center justify-center text-3xl flex-shrink-0 overflow-hidden">🧑‍🌾</div>
                                     <div class="flex-1 min-w-0">
                                         <div class="flex items-start justify-between gap-2">
-                                            <div class="min-w-0">
-                                                <div id="stall-title" class="font-bold text-sm text-gray-900 truncate">Прилавок №4 • Мясная лавка Рустама</div>
-                                                <div class="flex items-center gap-1.5 mt-0.5"><span class="w-1.5 h-1.5 rounded-full bg-green-500"></span><span class="text-xs text-green-700 font-semibold">Открыта</span></div>
-                                                <div id="stall-legal" class="text-[10px] text-gray-500 mt-0.5 truncate">ИП Ахметов Р.И. • ИНН 165001234567</div>
-                                            </div>
+                                            <div class="min-w-0"><div id="stall-title" class="font-bold text-sm text-gray-900 truncate">Прилавок №4 • Мясная лавка Рустама</div><div class="flex items-center gap-1.5 mt-0.5"><span class="w-1.5 h-1.5 rounded-full bg-green-500"></span><span class="text-xs text-green-700 font-semibold">Открыта</span></div><div id="stall-legal" class="text-[10px] text-gray-500 mt-0.5 truncate">ИП Ахметов Р.И. • ИНН 165001234567</div></div>
                                             <button onclick="app.openStallSettings()" class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
                                         </div>
                                         <select id="vendor-stall-selector" class="mt-2 w-full text-xs bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5" onchange="app.switchVendorStall(this.value)"></select>
@@ -245,6 +216,14 @@
                     </div>
                 </div>
 
+                <!-- РЕДАКТОР ДАННЫХ -->
+                <div id="screen-editor" class="screen hidden">
+                    <div class="max-w-4xl mx-auto">
+                        <div class="flex items-center gap-2 mb-4"><button onclick="app.showScreen('screen-admin')" class="w-10 h-10 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-600">←</button><h2 class="text-2xl font-extrabold text-gray-900">Редактор данных</h2></div>
+                        <div id="admin-editor-content"></div>
+                    </div>
+                </div>
+
                 <!-- КОРЗИНА -->
                 <div id="screen-cart" class="screen hidden">
                     <div class="max-w-4xl mx-auto">
@@ -292,6 +271,7 @@
                 <button onclick="app.showScreen('screen-picker')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-picker"><span class="text-xl">📦</span><span class="text-[10px] font-bold mt-0.5">Сборка</span></button>
                 <button onclick="app.showScreen('screen-vendor')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-vendor"><span class="text-xl">🧑‍🌾</span><span class="text-[10px] font-bold mt-0.5">Лавка</span></button>
                 <button onclick="app.showScreen('screen-admin')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-admin"><span class="text-xl">⚙️</span><span class="text-[10px] font-bold mt-0.5">Админ</span></button>
+                <button onclick="app.showScreen('screen-editor')" class="nav-btn flex flex-col items-center py-1 px-2 text-gray-400" data-screen="screen-editor"><span class="text-xl">✏️</span><span class="text-[10px] font-bold mt-0.5">Редактор</span></button>
             </nav>
 
             <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[100] space-y-2 w-[90%] max-w-[400px] pointer-events-none"></div>
@@ -300,6 +280,7 @@
         </div>
     </div>
     <script src="data.js"></script>
+    <script src="admin-editor.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
