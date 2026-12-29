@@ -118,7 +118,7 @@
 
             <main id="main-content" class="max-w-7xl mx-auto px-3 md:px-6 py-4 pb-24 md:pb-8">
 
-                <!-- ВИТРИНА С ЛЕВОЙ КОЛОНКОЙ КАТЕГОРИЙ (как в Самокате) -->
+                <!-- ВИТРИНА С ЛЕВОЙ КОЛОНКОЙ -->
                 <div id="screen-buyer" class="screen active">
                     
                     <!-- Промо-баннер -->
@@ -127,21 +127,19 @@
                         <div class="absolute -right-4 -bottom-4 text-8xl opacity-30">🥬🍅🧀</div>
                     </div>
 
-                    <!-- Двухколоночный layout: категории слева + контент справа -->
+                    <!-- Двухколоночный layout -->
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
                         
-                        <!-- ЛЕВАЯ КОЛОНКА: Категории (sticky) -->
+                        <!-- ЛЕВАЯ КОЛОНКА: Категории -->
                         <aside class="md:col-span-3 lg:col-span-2">
                             <div class="bg-white rounded-2xl border border-gray-100 p-3 shadow-sm md:sticky md:top-24">
                                 <h3 class="text-sm font-extrabold text-gray-900 mb-2 px-2">Категории</h3>
-                                <nav id="category-sidebar" class="space-y-1">
-                                    <!-- Заполняется через JS -->
-                                </nav>
+                                <nav id="category-sidebar" class="space-y-1"></nav>
                             </div>
                         </aside>
 
-                        <!-- ПРАВАЯ КОЛОНКА: Контент категории -->
-                        <section class="md:col-span-9 lg:col-span-10 space-y-6">
+                        <!-- ПРАВАЯ КОЛОНКА: Контент -->
+                        <section class="md:col-span-9 lg:col-span-10 space-y-4">
                             
                             <!-- Карта рынка -->
                             <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
@@ -159,11 +157,12 @@
                                 </button>
                             </div>
 
-                            <!-- Заголовок текущей категории -->
+                            <!-- Заголовок + табы -->
                             <div class="flex items-center justify-between">
                                 <h2 id="current-category-title" class="text-2xl font-extrabold text-gray-900">Все товары</h2>
                                 <div class="flex gap-1">
                                     <button id="tab-all" class="tab-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-brand-500 text-white" onclick="app.switchBuyerTab('all')">Все</button>
+                                    <button id="tab-stalls" class="tab-btn px-3 py-1.5 text-xs font-bold rounded-lg text-gray-500 hover:bg-gray-100" onclick="app.switchBuyerTab('stalls')">🏪 Лавки</button>
                                     <button id="tab-sale" class="tab-btn px-3 py-1.5 text-xs font-bold rounded-lg text-gray-500 hover:bg-gray-100" onclick="app.switchBuyerTab('sale')">🔥 Акции</button>
                                 </div>
                             </div>
@@ -174,7 +173,7 @@
                             <!-- Сетка товаров -->
                             <div id="products-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3"></div>
 
-                            <!-- Прилавки (альтернативный вид) -->
+                            <!-- Прилавки -->
                             <div id="buyer-stalls-view" class="hidden space-y-3">
                                 <h3 class="text-lg font-extrabold text-gray-900 mb-3">Прилавки рынка</h3>
                                 <div id="stalls-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
